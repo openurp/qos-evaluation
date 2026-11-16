@@ -15,30 +15,29 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package org.xurp.qos.evaluation.app.course.model
+package org.xurp.qos.evaluation.app.course.helper
 
 import org.openurp.base.model.Semester
-import org.openurp.base.std.model.Student
 import org.openurp.edu.clazz.model.Clazz
 import scala.compiletime.uninitialized
 
-class EvaluateSearchAdminclass {
+class EvaluateSearchDepartment {
   var semester: Semester = uninitialized
 
   var clazz: Clazz = uninitialized
-
-  var student: Student = uninitialized
   /*
-   * 学生需要评教的总人次
+   * 院系需要评教的总人次
    */
-  var countAll: Integer = uninitialized
+  var countAll: Long = uninitialized
 
   /*
-   * 学生已经评教的人次
+   * 院系已经评教的人次
    */
-  var haveFinish: Integer = uninitialized
+  var haveFinish: Long = uninitialized
+
+  var stdFinish: Long = uninitialized
   /*
    * 完成率
    */
-  var finishRate: Float = uninitialized
+  var finishRate: String = uninitialized
 }

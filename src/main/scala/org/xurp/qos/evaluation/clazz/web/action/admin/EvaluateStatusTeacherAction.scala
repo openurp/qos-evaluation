@@ -25,7 +25,7 @@ import org.beangle.she.webmvc.RestfulAction
 import org.openurp.base.hr.model.Teacher
 import org.openurp.base.model.{Project, Semester}
 import org.openurp.edu.clazz.model.{Clazz, CourseTaker}
-import org.xurp.qos.evaluation.app.course.model.EvaluateSearchDepartment
+import org.xurp.qos.evaluation.app.course.helper.EvaluateSearchDepartment
 import org.openurp.qos.evaluation.clazz.model.EvaluateResult
 import org.xurp.qos.evaluation.clazz.web.action.admin.ProjectRestfulAction
 

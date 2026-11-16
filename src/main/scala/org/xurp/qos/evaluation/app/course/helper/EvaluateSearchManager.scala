@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package org.xurp.qos.evaluation.app.course.model
+package org.xurp.qos.evaluation.app.course.helper
 
 import org.openurp.base.model.Department
 import org.openurp.base.model.Semester

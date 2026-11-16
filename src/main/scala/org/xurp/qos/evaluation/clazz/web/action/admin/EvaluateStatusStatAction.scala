@@ -23,7 +23,7 @@ import org.beangle.data.dao.OqlBuilder
 import org.beangle.webmvc.view.View
 import org.openurp.base.model.{Department, Project, Semester}
 import org.openurp.edu.clazz.model.{Clazz, CourseTaker}
-import org.xurp.qos.evaluation.app.course.model.{EvaluateSearchDepartment, EvaluateSearchManager}
+import org.xurp.qos.evaluation.app.course.helper.{EvaluateSearchDepartment, EvaluateSearchManager}
 import org.openurp.qos.evaluation.clazz.model.EvaluateResult
 import org.xurp.qos.evaluation.clazz.web.action.admin.ProjectRestfulAction
 
