@@ -5,24 +5,24 @@
   <ems app-name="qos-evaluation-webapp"/>
   <cdi>
     <module class="org.openurp.starter.web.ProjectModule"/>
-    <module class="org.openurp.qos.evaluation.app.course.DefaultModule"/>
-    <module class="org.openurp.qos.evaluation.department.web.EvaluateModule"/>
-    <module class="org.openurp.qos.evaluation.questionnaire.web.DefaultModule"/>
-    <module class="org.openurp.qos.evaluation.clazz.web.action.admin.DefaultModule"/>
-    <module class="org.openurp.qos.evaluation.clazz.web.action.teacher.DefaultModule"/>
-    <module class="org.openurp.qos.evaluation.clazz.web.action.publik.DefaultModule"/>
-    <module class="org.openurp.qos.evaluation.clazz.web.action.student.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.app.course.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.department.web.EvaluateModule"/>
+    <module class="org.xurp.qos.evaluation.questionnaire.web.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.clazz.web.action.admin.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.clazz.web.action.teacher.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.clazz.web.action.publik.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.clazz.web.action.student.DefaultModule"/>
   </cdi>
 
   <orm>
-    <mapping class="org.openurp.qos.evaluation.app.department.model.DefaultMapping"/>
+    <mapping class="org.xurp.qos.evaluation.app.department.model.DefaultMapping"/>
     <naming>
-      <profile package="org.openurp.qos.evaluation.app" pluralize="true" schema="app"/>
+      <profile package="org.xurp.qos.evaluation.app" pluralize="true" schema="app"/>
     </naming>
   </orm>
 
   <mvc>
-    <profile package="org.openurp.qos.evaluation.*.web.action">
+    <profile package="org.xurp.qos.evaluation.*.web.action">
       <url path="/" suffix="" style="seo"/>
       <interceptor name="web.Interceptor.hibernate"/>
       <interceptor name="web.Interceptor.security"/>
