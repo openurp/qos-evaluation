@@ -1,0 +1,39 @@
+{
+  "name": "@xurp/qos-evaluation-web",
+  "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "type": "module",
+  "scripts": {
+    "preinstall": "node ../../scripts/check-pnpm.cjs",
+    "dev": "vite --host 0.0.0.0",
+    "build": "vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "uat": "playwright test --config playwright.uat.config.ts",
+    "preview": "vite preview",
+    "package": "pnpm run build && node ../../scripts/zip-dist.mjs release/qos-evaluation-web.zip"
+  },
+  "dependencies": {
+    "@beangle/bui-vue": "0.0.5",
+    "@beangle/ems-app": "^0.0.3",
+    "@openurp/sdk-vue": "0.0.3-dev.20261109042748",
+    "tdesign-icons-vue-next": "^0.4.4",
+    "tdesign-vue-next": "^1.20.1",
+    "vue": "^3.5.24",
+    "vue-router": "^4.6.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@vitejs/plugin-vue": "^6.0.1",
+    "typescript": "^6.0.3",
+    "unplugin-vue-components": "^32.1.0",
+    "vite": "^7.2.4",
+    "vitest": "^3.2.4",
+    "vue-tsc": "^2.2.0"
+  }
+}

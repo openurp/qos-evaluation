@@ -1,0 +1,74 @@
+<beangle xmlns="http://beangle.github.io/schema/framework"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://beangle.github.io/schema/framework http://beangle.github.io/schema/framework-1.0.xsd">
+
+  <ems app-name="qos-evaluation-webapp"/>
+  <cdi>
+    <module class="org.openurp.starter.web.ProjectModule"/>
+    <module class="org.xurp.qos.evaluation.app.course.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.questionnaire.web.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.web.ws.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.web.ws.admin.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.web.ws.student.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.web.ws.teacher.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.web.ws.department.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.web.ws.questionnaire.DefaultModule"/>
+    <module class="org.xurp.qos.evaluation.web.ws.publik.DefaultModule"/>
+  </cdi>
+
+  <!-- 当前 beangle 只读取 <jpa> 节点（<orm> 会被忽略）；qos-api 自带 beangle.xml 亦用 <jpa> -->
+  <jpa>
+    <mapping class="org.xurp.qos.evaluation.app.department.model.DefaultMapping"/>
+    <!-- openurp-qos-api 自带 beangle.xml 漏注册该模块，导致 DepartEvaluate 等实体未绑定 -->
+    <mapping class="org.openurp.qos.evaluation.department.model.DefaultMapping" name="department"/>
+    <naming>
+      <profile package="org.xurp.qos.evaluation.app" pluralize="true" schema="app"/>
+    </naming>
+  </jpa>
+
+  <mvc>
+    <profile package="org.xurp.qos.evaluation.web.ws.admin">
+      <action suffix="WS" defaultMethod="index"/>
+      <url path="/admin" suffix="" style="seo"/>
+      <interceptor name="web.Interceptor.cors"/>
+      <interceptor name="web.Interceptor.hibernate"/>
+      <interceptor name="web.Interceptor.security"/>
+    </profile>
+    <profile package="org.xurp.qos.evaluation.web.ws.student">
+      <action suffix="WS" defaultMethod="index"/>
+      <url path="/student/{studentId}" suffix="" style="seo"/>
+      <interceptor name="web.Interceptor.cors"/>
+      <interceptor name="web.Interceptor.hibernate"/>
+      <interceptor name="web.Interceptor.security"/>
+    </profile>
+    <profile package="org.xurp.qos.evaluation.web.ws.teacher">
+      <action suffix="WS" defaultMethod="index"/>
+      <url path="/teacher" suffix="" style="seo"/>
+      <interceptor name="web.Interceptor.cors"/>
+      <interceptor name="web.Interceptor.hibernate"/>
+      <interceptor name="web.Interceptor.security"/>
+    </profile>
+    <profile package="org.xurp.qos.evaluation.web.ws.department">
+      <action suffix="WS" defaultMethod="index"/>
+      <url path="/department" suffix="" style="seo"/>
+      <interceptor name="web.Interceptor.cors"/>
+      <interceptor name="web.Interceptor.hibernate"/>
+      <interceptor name="web.Interceptor.security"/>
+    </profile>
+    <profile package="org.xurp.qos.evaluation.web.ws.questionnaire">
+      <action suffix="WS" defaultMethod="index"/>
+      <url path="/questionnaire" suffix="" style="seo"/>
+      <interceptor name="web.Interceptor.cors"/>
+      <interceptor name="web.Interceptor.hibernate"/>
+      <interceptor name="web.Interceptor.security"/>
+    </profile>
+    <profile package="org.xurp.qos.evaluation.web.ws.publik">
+      <action suffix="WS" defaultMethod="index"/>
+      <url path="/public" suffix="" style="seo"/>
+      <interceptor name="web.Interceptor.cors"/>
+      <interceptor name="web.Interceptor.hibernate"/>
+      <interceptor name="web.Interceptor.security"/>
+    </profile>
+  </mvc>
+
+</beangle>
