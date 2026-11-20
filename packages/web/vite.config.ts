@@ -10,6 +10,10 @@ export default defineConfig(({ mode }) => {
   const localEnv = loadEnv(mode, process.cwd(), '')
   const env = { ...rootEnv, ...localEnv }
   const proxyTarget = env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8081'
+  // 后端若带 context（如 --path=/api/qos/evaluation，8180），须保留完整 /api/... 前缀；
+  // 旧 8081 无 context 时仍默认剥前缀。
+  const keepApiPath =
+    env.VITE_PROXY_KEEP_PATH === '1' || /\/api\/qos\/evaluation\/?$/.test(proxyTarget)
 
   return {
     plugins: [
@@ -31,7 +35,9 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: proxyTarget,
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\/qos\/evaluation/, ''),
+          ...(keepApiPath
+            ? {}
+            : { rewrite: (path: string) => path.replace(/^\/api\/qos\/evaluation/, '') }),
           configure: (proxy) => {
             proxy.on('proxyReq', (proxyReq) => {
               proxyReq.removeHeader('origin')
@@ -39,7 +45,8 @@ export default defineConfig(({ mode }) => {
           },
         },
         '/cas': {
-          target: proxyTarget,
+          // CAS 在平台侧（ems_base），不跟业务后端 context
+          target: env.VITE_CAS_PROXY_TARGET || 'http://localhost',
           changeOrigin: true,
         },
       },

@@ -6,7 +6,7 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.VITE_APP_BASE || import.meta.env.BASE_URL),
   routes: [
     { path: '/', redirect: '/admin' },
-    { path: '/admin', redirect: '/admin/course-eval-search' },
+    { path: '/admin', component: () => import('@/views/Home.vue'), meta: { title: '教务管理' } },
     { path: '/questionnaire', redirect: '/questionnaire/questionnaire/list' },
     { path: '/department', redirect: '/department/depart-evaluate' },
     { path: '/student', redirect: '/student/course' },

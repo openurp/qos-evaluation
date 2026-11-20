@@ -11,7 +11,23 @@ describe('guardRoute', () => {
   it('已授权路由放行', async () => {
     const deps = { ensurePermissions: async () => {}, canRoute: (p: string) => p === '/teacher/course' }
     await expect(guardRoute('/teacher/course', deps)).resolves.toBe(true)
-    await expect(guardRoute('/admin/feedback', deps)).resolves.toEqual({ path: '/admin' })
+  })
+
+  it('未授权时落到首个已授权候选页，而不是会再 redirect 的 /admin', async () => {
+    const deps = {
+      ensurePermissions: async () => {},
+      canRoute: (p: string) => p === '/admin/course-stat',
+    }
+    await expect(guardRoute('/admin/course-eval-search', deps)).resolves.toEqual({
+      path: '/admin/course-stat',
+    })
+  })
+
+  it('无任何候选授权时回 /admin', async () => {
+    const deps = { ensurePermissions: async () => {}, canRoute: () => false }
+    await expect(guardRoute('/questionnaire/questionnaire/list', deps)).resolves.toEqual({
+      path: '/admin',
+    })
   })
 
   it('先等权限加载完成再判定', async () => {

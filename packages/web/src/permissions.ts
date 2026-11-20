@@ -3,18 +3,43 @@ import { getApiUrl, isCrossOriginUrl } from '@/config'
 import { sessionService } from '@/auth'
 
 let permissionPayloadEmpty = false
+/** 平台下发的扁平资源列表（用于父级菜单前缀匹配）。 */
+let permissionList: string[] = []
 
 const permissionFetcher: typeof fetch = async (input, init) => {
   permissionPayloadEmpty = false
+  permissionList = []
   const response = await fetch(input, init)
   if (!response.ok) return response
   try {
     const payload = await response.clone().json()
-    permissionPayloadEmpty = Array.isArray(payload) && payload.length === 0
+    if (Array.isArray(payload)) {
+      permissionPayloadEmpty = payload.length === 0
+      permissionList = payload.filter((x): x is string => typeof x === 'string')
+    }
   } catch {
     // 非 JSON 响应交给权限组件按加载失败处理。
   }
   return response
+}
+
+/** 去掉首尾斜杠；历史资源名里的 publik 与前端 /public 路由对齐。 */
+const normalizeKey = (p: string): string =>
+  p
+    .replace(/^\/+/, '')
+    .replace(/\/+$/, '')
+    .replace(/(^|\/)publik(\/|$)/g, '$1public$2')
+
+/** 去掉命名空间前缀（如 clazz/），使 /clazz/admin/x 与 /admin/x 可对齐。 */
+const stripNamespace = (p: string): string => {
+  const n = normalizeKey(p)
+  const parts = n.split('/')
+  if (parts.length < 2) return n
+  const first = parts[0]
+  if (['admin', 'public', 'questionnaire', 'department', 'student', 'teacher'].includes(first)) {
+    return n
+  }
+  return parts.slice(1).join('/')
 }
 
 /**
@@ -27,6 +52,7 @@ const permissionFetcher: typeof fetch = async (input, init) => {
  * - 通用匹配与容错逻辑在 `@beangle/ems-app` 的 `createEmsPermissions` 中：
  *   接口未部署或请求失败时 fail-open（不隐藏功能），后端始终是最终访问控制方；
  *   成功加载后按授权结果过滤菜单与路由。
+ * - 本应用额外做父级菜单匹配：任一授权资源落在该路径前缀下即显示分组菜单。
  */
 const permissions = createEmsPermissions({
   permissionsPath: '/api/qos/evaluation/permissions.json',
@@ -43,7 +69,14 @@ const permissions = createEmsPermissions({
 export const canRoute = (path: string): boolean => {
   if (permissionPayloadEmpty || permissions.canRoute(path)) return true
   const routeKey = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
-  return permissions.can(path, routeKey)
+  if (permissions.can(path, routeKey)) return true
+  // 父级分组：/admin 在存在 /admin/** 或 clazz/admin/** 授权时放行
+  const key = normalizeKey(routeKey)
+  if (!key) return true
+  return permissionList.some((raw) => {
+    const n = stripNamespace(raw)
+    return n === key || n.startsWith(`${key}/`) || n.endsWith(`/${key}`)
+  })
 }
 /** 当前用户在该路由下是否可访问指定 API 资源（按钮、链接基于它）。 */
 export const can = (route: string, resource: string): boolean =>
