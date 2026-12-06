@@ -1,22 +1,25 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">评教开关信息</h2>
-      <div class="page-toolbar-actions">
-        <t-button variant="outline" @click="goBack">返回</t-button>
-      </div>
-    </div>
-
-    <div class="grid-card">
-      <t-descriptions :column="2" bordered>
+  <section class="page">
+    <section class="data-panel">
+      <header class="data-header">
+        <div class="data-title">
+          <h2>评教开关信息</h2>
+        </div>
+        <div class="data-header-tools">
+          <t-button variant="outline" @click="goBack">返回</t-button>
+        </div>
+      </header>
+      <main class="data-region report-body">
+      <t-descriptions :column="2" size="small" bordered>
         <t-descriptions-item label="学年学期">{{ info.semesterId || '—' }}</t-descriptions-item>
         <t-descriptions-item label="是否开放">{{ info.openedText || '—' }}</t-descriptions-item>
         <t-descriptions-item label="开始时间">{{ info.beginAt || '—' }}</t-descriptions-item>
         <t-descriptions-item label="结束时间">{{ info.endAt || '—' }}</t-descriptions-item>
       </t-descriptions>
       <div v-if="error" class="empty-tip">{{ error }}</div>
-    </div>
-  </div>
+      </main>
+    </section>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -64,3 +67,9 @@ function goBack(): void {
 
 void load()
 </script>
+
+<style scoped>
+.report-body {
+  padding: 16px 18px;
+}
+</style>

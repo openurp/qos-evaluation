@@ -22,6 +22,9 @@ const STUDENT_USER = process.env.E2E_STUDENT_USER || ''
 const TEACHER_USER = process.env.E2E_TEACHER_USER || ''
 const ADMIN_USER = process.env.E2E_ADMIN_USER || ''
 const STUDENT_ID = process.env.E2E_STUDENT_ID || ''
+const STUDENT_PASSWORD = process.env.E2E_STUDENT_PASSWORD || STUDENT_USER
+const TEACHER_PASSWORD = process.env.E2E_TEACHER_PASSWORD || TEACHER_USER
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || ADMIN_USER
 
 interface Fixture {
   clazzId: number
@@ -143,7 +146,7 @@ test.beforeAll(() => {
 })
 
 test('admin CAS 登录并创建问卷/绑定/开关', async ({ page }) => {
-  await casLogin(page, ADMIN_USER, ADMIN_USER)
+  await casLogin(page, ADMIN_USER, ADMIN_PASSWORD)
   await shot(page, 'admin-home')
 
   // 1) 复合创建问卷：2 问 × 3 选项（JSON body，后端 @body）
@@ -227,7 +230,7 @@ test('student CAS 登录并提交评价', async ({ page }) => {
     questionIds: string[]
     optionIds: string[][]
   }
-  await casLogin(page, STUDENT_USER, STUDENT_USER)
+  await casLogin(page, STUDENT_USER, STUDENT_PASSWORD)
 
   // 待评课程列表（六域读接口之一）
   const courses = await apiFetch(page, 'GET', `/api/qos/evaluation/student/${STUDENT_ID}/courses.jsonapi`)
@@ -276,7 +279,7 @@ test('student CAS 登录并提交评价', async ({ page }) => {
 })
 
 test('teacher CAS 登录并查看结果', async ({ page }) => {
-  await casLogin(page, TEACHER_USER, TEACHER_USER)
+  await casLogin(page, TEACHER_USER, TEACHER_PASSWORD)
   const stats = await apiFetch(page, 'GET', '/api/qos/evaluation/teacher/stats.jsonapi')
   expect(stats.status, `teacher stats 读失败: ${JSON.stringify(stats.json)}`).toBe(200)
   await page.goto('./teacher/course', { waitUntil: 'domcontentloaded' })
@@ -286,7 +289,7 @@ test('teacher CAS 登录并查看结果', async ({ page }) => {
 })
 
 test('六域只读接口全部 200', async ({ page }) => {
-  await casLogin(page, ADMIN_USER, ADMIN_USER)
+  await casLogin(page, ADMIN_USER, ADMIN_PASSWORD)
   const checks: Array<[string, string]> = [
     ['admin', '/api/qos/evaluation/admin/questionnaires.jsonapi'],
     ['department', '/api/qos/evaluation/department/depart-evaluates.jsonapi'],

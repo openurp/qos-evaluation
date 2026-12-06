@@ -75,7 +75,12 @@ export const canRoute = (path: string): boolean => {
   if (!key) return true
   return permissionList.some((raw) => {
     const n = stripNamespace(raw)
-    return n === key || n.startsWith(`${key}/`) || n.endsWith(`/${key}`)
+    // 父级授权覆盖子页面（如 /clazz/admin/course-eval-stat → /admin/course-eval-stat/stat-home）；
+    // 子级授权也回退覆盖父级菜单。
+    if (n === key || n.startsWith(`${key}/`) || key.startsWith(`${n}/`) || n.endsWith(`/${key}`)) return true
+    // 同域兜底：旧版 security 对未单独登记的 URL 仅要求登录，
+    // 因此拥有某域任一授权时，放行该域下未单独授权的子功能页（如 final-comment 旁的 feedback）。
+    return n.split('/')[0] === key.split('/')[0]
   })
 }
 /** 当前用户在该路由下是否可访问指定 API 资源（按钮、链接基于它）。 */

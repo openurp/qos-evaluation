@@ -108,7 +108,7 @@ class FeedbackWS extends TeacherWSSupport {
         val semesters = entityDao.search(query)
         if (semesters.nonEmpty) semesters.head
         else {
-          val latest = OqlBuilder.from(classOf[Semester], "semester").orderBy("desc(semester.beginOn)")
+          val latest = OqlBuilder.from(classOf[Semester], "semester").orderBy("semester.beginOn desc")
           val all = entityDao.search(latest)
           if (all.nonEmpty) all.head else null
         }

@@ -1,35 +1,43 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">统计评教结果</h2>
-      <div class="page-toolbar-actions">
+  <section class="page">
+    <header class="page-head">
+      <div><h2>统计评教结果</h2></div>
+      <div class="page-head-actions">
         <t-button variant="outline" @click="router.back()">返回</t-button>
       </div>
-    </div>
+    </header>
 
-    <div class="grid-card">
-      <t-form :data="form" layout="vertical" style="max-width: 480px" @submit="onSubmit">
+    <t-form
+      class="bui-form-panel bui-form-panel--compact"
+      label-align="right"
+      label-width="104px"
+      required-mark-position="left"
+      :data="form"
+      @submit="onSubmit"
+    >
+      <div class="bui-form-grid bui-form-grid--2 bui-form-grid--compact" style="--bui-form-columns: 2">
         <t-form-item label="学年学期" name="semesterId">
-          <t-input v-model="form.semesterId" placeholder="学年学期" clearable style="width: 220px" />
+          <t-input v-model="form.semesterId" placeholder="学年学期" clearable />
         </t-form-item>
-        <t-form-item>
+        <div v-if="submitError" class="bui-form-field-wide empty-tip">{{ submitError }}</div>
+        <div class="bui-form-field-wide bui-form-actions">
           <t-button theme="primary" type="submit" :loading="submitting">统计评教结果</t-button>
-        </t-form-item>
-      </t-form>
-      <div v-if="submitError" class="empty-tip">{{ submitError }}</div>
-    </div>
-  </div>
+        </div>
+      </div>
+    </t-form>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { apiClient } from '@/api/client'
 
 const router = useRouter()
+const route = useRoute()
 const API = '/admin/course-eval-stat/stat-home.jsonapi'
 
-const form = reactive({ semesterId: '' })
+const form = reactive({ semesterId: String(route.query['semester.id'] ?? '') })
 const submitting = ref(false)
 const submitError = ref('')
 

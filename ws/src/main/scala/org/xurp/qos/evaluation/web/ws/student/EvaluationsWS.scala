@@ -23,6 +23,7 @@ import org.beangle.commons.lang.Strings
 import org.beangle.data.dao.OqlBuilder
 import org.beangle.webmvc.annotation.{mapping, response}
 import org.openurp.base.hr.model.Teacher
+import org.openurp.base.std.model.Student
 import org.openurp.edu.clazz.model.Clazz
 import org.openurp.qos.evaluation.base.model.{Option, Question}
 import org.openurp.qos.evaluation.clazz.model.{EvaluateResult, QuestionResult, QuestionnaireClazz}
@@ -31,6 +32,7 @@ import org.xurp.qos.evaluation.app.course.service.StdEvaluateSwitchService
 
 import java.time.Instant
 import scala.compiletime.uninitialized
+import scala.util.Try
 
 /** 学生问卷评教 WS：问卷装载 + 提交（移植旧 student CourseAction.loadQuestionnaire/save）。 */
 class EvaluationsWS extends StudentWSSupport {
@@ -79,7 +81,8 @@ class EvaluationsWS extends StudentWSSupport {
       }
       val teacherIds = Strings.splitToLong(get("teacher.ids", ""))
       val teacherId = getLong("teacherId").orElse(teacherIds.headOption).getOrElse(0L)
-      val std = getStudent
+      val std = currentStudent
+      if (null == std) return message("找不到学生信息")
       val query = OqlBuilder.from(classOf[QuestionnaireClazz], "questionnaireClazz")
       query.where("questionnaireClazz.clazz.id = :clazzId", clazzId)
       val questionnaireClazzs = entityDao.search(query)
@@ -321,4 +324,7 @@ class EvaluationsWS extends StudentWSSupport {
     meta.add("message", msg)
     r
   }
+
+  /** 非学生会话下 StudentWSSupport.getStudent 会抛异常，这里降级为 null。 */
+  private def currentStudent: Student = Try(getStudent).toOption.orNull
 }

@@ -8,34 +8,26 @@
     :page="page"
     @page-change="goto"
   >
-    <template #search>
-      <table class="info-table stat-head">
-        <tbody>
-          <tr>
-            <th>课程序号</th>
-            <td>{{ stat.crn }}</td>
-            <th>课程名称</th>
-            <td>{{ stat.courseName }}</td>
-            <th>开课院系</th>
-            <td>{{ stat.teachDepart }}</td>
-          </tr>
-          <tr>
-            <th>教师姓名</th>
-            <td>{{ stat.teacherName }}</td>
-            <th>参评人数</th>
-            <td>{{ stat.tickets }}</td>
-            <th>总分</th>
-            <td>{{ stat.score }}</td>
-          </tr>
-        </tbody>
-      </table>
+    <template #actions>
+      <t-button variant="outline" @click="openReport">分析报告</t-button>
+      <t-button variant="outline" @click="router.back()">返回</t-button>
+    </template>
+    <template #summary>
+      <t-descriptions :column="3" size="small" bordered>
+        <t-descriptions-item label="课程序号">{{ stat.crn }}</t-descriptions-item>
+        <t-descriptions-item label="课程名称">{{ stat.courseName }}</t-descriptions-item>
+        <t-descriptions-item label="开课院系">{{ stat.teachDepart }}</t-descriptions-item>
+        <t-descriptions-item label="教师姓名">{{ stat.teacherName }}</t-descriptions-item>
+        <t-descriptions-item label="参评人数">{{ stat.tickets }}</t-descriptions-item>
+        <t-descriptions-item label="总分">{{ stat.score }}</t-descriptions-item>
+      </t-descriptions>
     </template>
   </GridPage>
 </template>
 
 <script setup lang="ts">
 import { h, onMounted, reactive } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { DataGridColumn } from '@beangle/bui-vue'
 import GridPage from '@/components/GridPage.vue'
 import { useList } from '@/composables/useList'
@@ -45,10 +37,16 @@ type Row = Record<string, any>
 
 const API = '/teacher/course/info.jsonapi'
 const route = useRoute()
+const router = useRouter()
 
 const stat = reactive({ crn: '', courseName: '', teachDepart: '', teacherName: '', tickets: '', score: '' })
 
 const text = (value: unknown): string => (value === undefined || value === null ? '' : String(value))
+
+const number = (value: unknown): string => {
+  const num = Number(value)
+  return Number.isFinite(num) ? num.toFixed(2) : text(value)
+}
 
 function pick(row: Row, ...paths: string[]): unknown {
   for (const path of paths) {
@@ -76,7 +74,7 @@ const { rows, loading, error, page, reload, goto } = useList(async (params) => {
     stat.teachDepart = text(pick(source, 'teachDepart.name'))
     stat.teacherName = text(pick(source, 'teacher.name'))
     stat.tickets = text(pick(source, 'tickets'))
-    stat.score = text(pick(source, 'score'))
+    stat.score = number(pick(source, 'score'))
   }
   // 问题明细分页在 data[].questionStats，铺平成行再返回（useList 只认 JSON:API 资源）。
   const list: Row[] = Array.isArray(data)
@@ -112,11 +110,18 @@ const columns: DataGridColumn[] = [
     colKey: 'score',
     title: '平均得分',
     width: 110,
-    cell: cell((_h, { row }) => text((row as Row).score ?? (row as Row).avgScore)),
+    cell: cell((_h, { row }) => number((row as Row).score ?? (row as Row).avgScore)),
   },
 ]
 
 onMounted(() => void reload())
+
+function openReport(): void {
+  void router.push({
+    path: '/teacher/course/report',
+    query: { id: String(route.query.id ?? '') },
+  })
+}
 </script>
 
 <style scoped>

@@ -144,13 +144,17 @@ class DepartEvalStatWS extends JsonApiWS[DepartEvalStat] with ProjectSupport {
         overall.select("sum(questionR.score)/count(distinct questionR.result.id)," +
           " count(distinct questionR.result.clazz.id)")
         entityDao.search(overall).headOption foreach { row =>
-          val schoolStat = new SchoolEvalStat()
-          schoolStat.semester = s
-          schoolStat.project = getProject
-          schoolStat.avgScore = row(0).asInstanceOf[Number].doubleValue() * 10
-          schoolStat.courseCount = row(1).asInstanceOf[Number].intValue()
-          schoolStat.updatedAt = Instant.now
-          entityDao.saveOrUpdate(schoolStat)
+          // 无评教数据时聚合结果为一行 NULL，不能直接 asInstanceOf[Number]
+          if (null != row(0)) {
+            val schoolStat = new SchoolEvalStat()
+            schoolStat.semester = s
+            schoolStat.project = getProject
+            schoolStat.avgScore = row(0).asInstanceOf[Number].doubleValue() * 10
+            schoolStat.courseCount =
+              if (null == row(1)) 0 else row(1).asInstanceOf[Number].intValue()
+            schoolStat.updatedAt = Instant.now
+            entityDao.saveOrUpdate(schoolStat)
+          }
         }
       }
     }
@@ -173,7 +177,8 @@ class DepartEvalStatWS extends JsonApiWS[DepartEvalStat] with ProjectSupport {
       attrs.add("semester", semesterLabel)
       val questionnaireId = row(0).asInstanceOf[Number].longValue()
       attrs.add("questionnaireType", questionnaires.get(questionnaireId).map(_.description).getOrElse(""))
-      attrs.add("totalScore", row(1).asInstanceOf[Number].doubleValue() * 10)
+      val avg = if (null == row(1)) 0d else row(1).asInstanceOf[Number].doubleValue()
+      attrs.add("totalScore", avg * 10)
       val resource = new JsonObject()
       resource.add("id", questionnaireId.toString)
       resource.add("type", "school-eval-stats")

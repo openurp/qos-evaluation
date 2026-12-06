@@ -19,18 +19,20 @@ package org.xurp.qos.evaluation.web.ws.admin
 
 import org.beangle.commons.collection.Order
 import org.beangle.commons.collection.page.Page
-import org.beangle.commons.json.{Json, JsonObject}
+import org.beangle.commons.json.{Json, JsonArray, JsonObject}
 import org.beangle.commons.lang.Strings
 import org.beangle.data.dao.OqlBuilder
 import org.beangle.data.json.JsonAPI.Context
 import org.beangle.she.webmvc.QueryHelper
 import org.beangle.webmvc.annotation.{mapping, response}
+import org.beangle.webmvc.view.View
 import org.openurp.base.model.{Department, Project, Semester}
+import org.openurp.code.edu.model.CourseCategory
 import org.openurp.edu.clazz.model.{Clazz, CourseTaker}
 import org.openurp.qos.evaluation.base.model.{AssessGrade, Indicator, Question}
 import org.openurp.qos.evaluation.clazz.model._
 import org.openurp.starter.web.support.ProjectSupport
-import org.xurp.qos.evaluation.web.ws.JsonApiWS
+import org.xurp.qos.evaluation.web.ws.{ExcelExportSupport, JsonApiWS}
 
 import java.time.Instant
 import java.time.LocalDate
@@ -38,7 +40,7 @@ import scala.collection.mutable
 import scala.util.Try
 
 /** 课程评教统计：列表、统计初始化、档次分布、历史与明细（旧 CourseEvalStatAction）。 */
-class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
+class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport with ExcelExportSupport {
 
   private val bucketKeys = Array("good", "better", "medium", "poor", "worst")
 
@@ -48,6 +50,9 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
     val query = OqlBuilder.from(classOf[CourseEvalStat], "courseEvalStat")
     populateConditions(query)
     requiredSemesterId foreach { id => query.where("courseEvalStat.semester.id = :semesterId", id) }
+    intParam("department.id").orElse(intParam("courseEvalStat.clazz.teachDepart.id")) foreach { id =>
+      query.where("courseEvalStat.teachDepart.id = :teachDepartId", id)
+    }
     // 视图传 courseEvalStat.clazz.crn / courseEvalStat.clazz.course.*，模型字段为 crn/course
     get("courseEvalStat.clazz.crn").filter(Strings.isNotBlank) foreach { crn =>
       query.where("courseEvalStat.crn = :crn", crn)
@@ -85,6 +90,7 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
   def statHome(): JsonObject = {
     val semesterId = intParam("semester.id").orElse(requiredSemesterId)
     if (semesterId.isEmpty) return message("当前学期不存在")
+    if (assessGrades.isEmpty) return message("请先配置评价档次（评价标准）")
     val sid = semesterId.get
     val project = getProject
     statInternal(sid, project)
@@ -112,50 +118,107 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
     totalQuery.where("stat.semester.id = :semesterId", semesterId)
     totalQuery.groupBy("stat.teachDepart.id")
     val totals = entityDao.search(totalQuery).map(a => (toInt(a(0)) -> toLong(a(1)))).toMap
-    val buckets = bucketCounts("stat.teachDepart.id", "stat", "stat.semester.id = :semesterId", Map("semesterId" -> semesterId), gradeBuckets)
+    val buckets = bucketCounts("stat.teachDepart.id", "stat", Map("stat.semester.id" -> semesterId), gradeBuckets)
     val departs = departmentMap
     val rows = totals.toSeq.sortBy(_._1) map { case (departId, total) =>
       val attrs = new JsonObject()
       attrs.add("departmentName", departs.get(departId).map(_.name).getOrElse(""))
       attrs.add("total", total)
-      bucketAttrs(attrs, buckets, departId)
+      val counts = buckets.getOrElse(departId.toString, Map.empty)
+      bucketKeys.foreach { key =>
+        val count = counts.getOrElse(key, 0)
+        attrs.add(key, count)
+        attrs.add(s"${key}Ratio", if (total == 0) 0d else round2(count * 100.0 / total))
+      }
       indexed("dep-" + departId, "department-stats", attrs)
     }
-    listJson(rows)
+    putGradeMeta(listJson(rows))
   }
 
   /** 分项评教汇总（旧 collegeGroupItemInfo：按指标统计档次分布）。 */
   @response
   @mapping(value = "college-group-item-info", methods = "get")
   def collegeGroupItemInfo(): Json = {
-    indicatorBuckets()
+    val semesterId = requiredSemesterId match {
+      case Some(id) => id
+      case None => return emptyList()
+    }
+    val (totals, buckets) = indicatorBucketData(semesterId, None)
+    val indicators = entityDao.getAll(classOf[Indicator]).map(i => (i.id, i)).toMap
+    val rows = totals.toSeq.sortBy(_._1) map { case (indicatorId, total) =>
+      val attrs = new JsonObject()
+      val name = indicators.get(indicatorId).map(_.name).getOrElse("")
+      attrs.add("indicatorName", name)
+      attrs.add("item", name)
+      attrs.add("rowType", "")
+      attrs.add("total", total)
+      val counts = buckets.getOrElse(indicatorId, Map.empty)
+      bucketKeys.foreach(key => attrs.add(key, counts.getOrElse(key, 0)))
+      indexed("ind-" + indicatorId, "indicator-stats", attrs)
+    }
+    putGradeMeta(listJson(rows))
   }
 
   @response
   @mapping(value = "department-group-item-info", methods = "get")
   def departmentGroupItemInfo(): Json = {
-    indicatorBuckets()
-  }
-
-  private def indicatorBuckets(): Json = {
     val semesterId = requiredSemesterId match {
       case Some(id) => id
       case None => return emptyList()
     }
-    val gradeBuckets = gradeRanges
+    val departId = intParam("department.id")
+    if (departId.isEmpty) return putGradeMeta(listJson(Iterable.empty))
+    val (deptTotals, deptBuckets) = indicatorBucketData(semesterId, departId)
+    val (_, schoolBuckets) = indicatorBucketData(semesterId, None)
+    val indicators = entityDao.getAll(classOf[Indicator]).map(i => (i.id, i)).toMap
+    val rows = deptTotals.toSeq.sortBy(_._1).flatMap { case (indicatorId, _) =>
+      val name = indicators.get(indicatorId).map(_.name).getOrElse("")
+      val dept = deptBuckets.getOrElse(indicatorId, Map.empty)
+      val school = schoolBuckets.getOrElse(indicatorId, Map.empty)
+      def sumOf(values: Map[String, Int]): Int = bucketKeys.map(k => values.getOrElse(k, 0)).sum
+      def line(item: String, rowType: String, values: Map[String, Int], total: Int): JsonObject = {
+        val attrs = new JsonObject()
+        attrs.add("indicatorName", name)
+        attrs.add("item", item)
+        attrs.add("rowType", rowType)
+        attrs.add("total", total)
+        bucketKeys.foreach { key =>
+          val count = values.getOrElse(key, 0)
+          val value: Any = rowType match {
+            case "人次" => count.toLong
+            case _ => if (total == 0) 0d else round2(count * 100.0 / total)
+          }
+          attrs.add(key, value)
+        }
+        indexed(s"ind-$indicatorId-${rowType.hashCode}", "indicator-stats", attrs)
+      }
+      val deptTotal = sumOf(dept)
+      val schoolTotal = sumOf(school)
+      Seq(
+        line(s"$name（${deptTotal}分）", "人次", dept, deptTotal),
+        line("", "学院比例（%）", dept, deptTotal),
+        line("", "学校比例（%）", school, schoolTotal),
+      )
+    }
+    putGradeMeta(listJson(rows))
+  }
+
+  private def indicatorBucketData(semesterId: Int, departId: Option[Int]): (Map[Long, Long], Map[Long, Map[String, Int]]) = {
     val totalsQuery = OqlBuilder.from[Array[Any]](classOf[CourseEvalStat].getName, "stat")
     totalsQuery.join("stat.indicatorStats", "indicatorStat")
     totalsQuery.select("indicatorStat.indicator.id, count(stat.teacher.id)")
     totalsQuery.where("stat.semester.id = :semesterId", semesterId)
+    departId foreach { id => totalsQuery.where("stat.teachDepart.id = :departId", id) }
     totalsQuery.groupBy("indicatorStat.indicator.id")
     val totals = entityDao.search(totalsQuery).map(a => (toLong(a(0)) -> toLong(a(1)))).toMap
 
     val bucketMap = mutable.Map.empty[Long, Map[String, Int]]
-    gradeBuckets.zipWithIndex foreach { case ((minScore, maxScore), idx) =>
+    gradeRanges.zipWithIndex foreach { case ((minScore, maxScore), idx) =>
       val query = OqlBuilder.from[Array[Any]](classOf[CourseEvalStat].getName, "stat")
       query.join("stat.indicatorStats", "indicatorStat")
       query.select("indicatorStat.indicator.id, count(stat.teacher.id)")
       query.where("stat.semester.id = :semesterId", semesterId)
+      departId foreach { id => query.where("stat.teachDepart.id = :departId", id) }
       query.where(s"indicatorStat.score >= $minScore and indicatorStat.score < $maxScore")
       query.groupBy("indicatorStat.indicator.id")
       entityDao.search(query) foreach { a =>
@@ -164,20 +227,7 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
         bucketMap.put(key, inner)
       }
     }
-    val indicators = entityDao.getAll(classOf[Indicator]).map(i => (i.id, i)).toMap
-    val rows = totals.toSeq.sortBy(_._1) map { case (indicatorId, total) =>
-      val attrs = new JsonObject()
-      attrs.add("indicatorName", indicators.get(indicatorId).map(_.name).getOrElse(""))
-      attrs.add("item", indicators.get(indicatorId).map(_.name).getOrElse(""))
-      attrs.add("rowType", "")
-      attrs.add("total", total)
-      bucketMap.get(indicatorId).foreach { m =>
-        bucketKeys.foreach(k => attrs.add(k, m.getOrElse(k, 0)))
-      }
-      bucketKeys.foreach(k => if (!bucketMap.contains(indicatorId)) attrs.add(k, 0))
-      indexed("ind-" + indicatorId, "indicator-stats", attrs)
-    }
-    listJson(rows)
+    (totals, bucketMap.toMap)
   }
 
   /** 院系课程评教明细（旧 DepartmentGroupScoreInfo 语义）。 */
@@ -195,7 +245,8 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
     }
     query.orderBy("stat.score desc")
     val datas = entityDao.search(query)
-    val rows = datas.zipWithIndex map { case (stat, idx) =>
+    val indicators = entityDao.getAll(classOf[Indicator]).sortBy(i => Option(i.code).getOrElse(""))
+    val rows = datas map { stat =>
       val attrs = new JsonObject()
       attrs.add("seqNo", stat.crn.getOrElse(""))
       attrs.add("departmentName", if (null == stat.teachDepart) "" else stat.teachDepart.name)
@@ -204,13 +255,25 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
       attrs.add("teacherName", if (null == stat.teacher) "" else stat.teacher.name)
       attrs.add("stdCount", enrolledCount(stat))
       attrs.add("validTickets", stat.tickets)
-      stat.indicatorStats.take(4).zipWithIndex.foreach { case (is, i) =>
-        attrs.add(s"indicator${('A' + i).toChar}", is.score)
+      val scoreById = stat.indicatorStats.map(is => (is.indicator.id -> is.score)).toMap
+      indicators.foreach { indicator =>
+        attrs.add(s"indicator_${indicator.id}", scoreById.getOrElse(indicator.id, 0d))
       }
-      attrs.add("total", stat.score)
+      attrs.add("total", round2(stat.score))
       indexed(stat.id, "course-eval-stats", attrs)
     }
-    listJsonPaged(rows, datas)
+    val rs = listJsonPaged(rows, datas)
+    val meta = rs.getObject("meta", new JsonObject())
+    val indicatorMeta = new JsonArray()
+    indicators.foreach { indicator =>
+      val item = new JsonObject()
+      item.add("key", s"indicator_${indicator.id}")
+      item.add("name", indicator.name)
+      indicatorMeta.add(item)
+    }
+    meta.add("indicators", indicatorMeta)
+    rs.add("meta", meta)
+    rs
   }
 
   /** 院系历史评教（旧 depHistoryStat：按学期的平均分与档次人次/比例）。 */
@@ -231,7 +294,7 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
   @response
   @mapping(value = "dep-history-stat", methods = "get")
   def depHistoryStat(): Json = {
-    semesterSeriesRows(None)
+    semesterSeriesRows(Some(intParam("department.id").getOrElse(20)))
   }
 
   private def semesterSeriesRows(departId: Option[Int]): Json = {
@@ -266,14 +329,12 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
       val semester = semesterMap.get(sid)
       attrs.add("semester", semester.map(s => (if (null == s.year) s.code else s.year.name) + " " + s.name).getOrElse(""))
       attrs.add("time", semester.map(_.code).getOrElse(""))
-      attrs.add("avgDepart", avg)
-      attrs.add("avgCollege", avg)
+      attrs.add("avgDepart", round2(avg))
+      attrs.add("avgCollege", round2(avg))
       attrs.add("total", count)
       val bm = bucketMap.getOrElse(sid, Map.empty)
-      var sum = 0
       bucketKeys.foreach { k =>
         val c = bm.getOrElse(k, 0)
-        sum += c
         attrs.add(s"${k}CountDepart", c)
         attrs.add(s"${k}CountCollege", c)
         attrs.add(s"${k}RatioDepart", if (count == 0) 0 else math.round(c * 1000.0 / count) / 10.0)
@@ -283,7 +344,15 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
       bucketKeys.foreach(k => if (!bm.contains(k)) attrs.add(k, 0))
       indexed("sem-" + sid, "semester-stats", attrs)
     }
-    listJson(rows)
+    val rs = putGradeMeta(listJson(rows))
+    departId.foreach { id =>
+      Option(entityDao.get(classOf[Department], id)).foreach { department =>
+        val meta = rs.getObject("meta", new JsonObject())
+        meta.add("departmentName", department.name)
+        rs.add("meta", meta)
+      }
+    }
+    rs
   }
 
   /** 院系历史明细（旧 DepartmentHistoryDetail 语义：单学期院系内教师任务）。 */
@@ -300,6 +369,10 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
     departId foreach { id => query.where("stat.teachDepart.id = :departId", id) }
     query.orderBy("stat.score desc")
     val datas = entityDao.search(query)
+    val schoolQuery = OqlBuilder.from(classOf[CourseEvalStat], "stat")
+    schoolQuery.where("stat.semester.id = :semesterId", semesterId)
+    val schoolDatas = entityDao.search(schoolQuery)
+    val scoreColumns = (datas.map(_.questionStats.size) ++ schoolDatas.map(_.questionStats.size)).maxOption.getOrElse(0)
     val rows = datas.zipWithIndex map { case (stat, idx) =>
       val attrs = new JsonObject()
       attrs.add("departRank", if (stat.departRank != 0) stat.departRank else idx + 1)
@@ -307,11 +380,22 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
       attrs.add("teacherName", if (null == stat.teacher) "" else stat.teacher.name)
       attrs.add("courseName", if (null == stat.course) "" else stat.course.name)
       attrs.add("validTickets", stat.tickets)
-      optionScoreBuckets(stat).zipWithIndex.foreach { case (v, i) => attrs.add(s"score${i + 1}", v) }
-      attrs.add("total", stat.score)
+      questionScores(stat).zipWithIndex.foreach { case (v, i) => attrs.add(s"score${i + 1}", v) }
+      attrs.add("total", round2(stat.score))
       indexed(stat.id, "course-eval-stats", attrs)
     }
-    listJsonPaged(rows, datas)
+    val rs = listJsonPaged(rows, datas)
+    val meta = rs.getObject("meta", new JsonObject())
+    meta.add("scoreColumns", scoreColumns)
+    val summary = new JsonObject()
+    putNumberArray(summary, "department", averageQuestionScores(datas, scoreColumns))
+    putNumberArray(summary, "school", averageQuestionScores(schoolDatas, scoreColumns))
+    meta.add("summary", summary)
+    departId.foreach { id =>
+      Option(entityDao.get(classOf[Department], id)).foreach(d => meta.add("departmentName", d.name))
+    }
+    rs.add("meta", meta)
+    rs
   }
 
   /** 问卷评教全校统计（旧 questionnaireCollege FTL 语义）。 */
@@ -322,6 +406,7 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
     requiredSemesterId foreach { id => query.where("stat.semester.id = :semesterId", id) }
     query.orderBy("stat.score desc")
     val datas = entityDao.search(query)
+    val scoreColumns = datas.map(_.questionStats.size).maxOption.getOrElse(0)
     val rows = datas.zipWithIndex map { case (stat, idx) =>
       val attrs = new JsonObject()
       attrs.add("schoolRank", idx + 1)
@@ -329,11 +414,18 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
       attrs.add("courseName", if (null == stat.course) "" else stat.course.name)
       attrs.add("validTickets", stat.tickets)
       attrs.add("departmentName", if (null == stat.teacherDepart) "" else stat.teacherDepart.name)
-      optionScoreBuckets(stat).zipWithIndex.foreach { case (v, i) => attrs.add(s"score${i + 1}", v) }
-      attrs.add("total", stat.score)
+      questionScores(stat).zipWithIndex.foreach { case (v, i) => attrs.add(s"score${i + 1}", v) }
+      attrs.add("total", round2(stat.score))
       indexed(stat.id, "course-eval-stats", attrs)
     }
-    listJsonPaged(rows, datas)
+    val rs = listJsonPaged(rows, datas)
+    val meta = rs.getObject("meta", new JsonObject())
+    meta.add("scoreColumns", scoreColumns)
+    val summary = new JsonObject()
+    putNumberArray(summary, "school", averageQuestionScores(datas, scoreColumns))
+    meta.add("summary", summary)
+    rs.add("meta", meta)
+    rs
   }
 
   /** 学院统计报表（旧 DepartmentStatReport 语义：院系均分与选项分布）。 */
@@ -344,33 +436,97 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
       case Some(id) => id
       case None => return emptyList()
     }
-    val query = OqlBuilder.from[Array[Any]](classOf[CourseEvalStat].getName, "stat")
-    query.select("stat.teachDepart.id, avg(stat.score), count(stat.id)")
+    val query = OqlBuilder.from(classOf[CourseEvalStat], "stat")
     query.where("stat.semester.id = :semesterId", semesterId)
-    query.groupBy("stat.teachDepart.id")
-    val departs = departmentMap
-    val rows = entityDao.search(query) map { a =>
-      val departId = toInt(a(0))
-      val avg = toDouble(a(1))
-      val count = toLong(a(2))
-      val attrs = new JsonObject()
-      val name = departs.get(departId).map(_.name).getOrElse("")
-      attrs.add("departmentName", s"$name($avg)")
-      attrs.add("stdCount", count)
-      val optionAvgs = departmentOptionAvgs(departId, semesterId)
-      Array("A", "B", "C", "D", "E").zipWithIndex.foreach { case (letter, i) =>
-        attrs.add(s"option$letter", optionAvgs.lift(i).getOrElse(0d))
-      }
-      indexed("dep-" + departId, "department-stats", attrs)
+    val datas = entityDao.search(query)
+    val optionGroups = datas.flatMap(_.questionStats).flatMap(_.optionStats.map(_.option))
+      .groupBy(o => (Option(o.name).getOrElse(""), o.proportion))
+      .toSeq.sortBy { case ((name, _), _) => name }
+    val optionColumns = optionGroups.zipWithIndex.map { case (((name, _), opts), idx) =>
+      (s"option_$idx", name, opts.map(_.id).toSet)
     }
-    listJson(rows)
+    val rows = datas.groupBy(stat => Option(stat.teachDepart).map(_.id).getOrElse(0))
+      .toSeq.sortBy(_._1).flatMap { case (departId, stats) =>
+        val departName = stats.headOption.flatMap(s => Option(s.teachDepart)).map(_.name).getOrElse("")
+        val avg = if (stats.isEmpty) 0d else round2(stats.map(_.score.toDouble).sum / stats.size)
+        val counts = mutable.Map.empty[Long, Long].withDefaultValue(0L)
+        stats.foreach { stat =>
+          stat.questionStats.foreach(_.optionStats.foreach(os => counts.put(os.option.id, counts(os.option.id) + os.amount)))
+        }
+        val total = optionColumns.map { case (_, _, ids) => ids.map(counts).sum }.sum
+        def line(name: String, stdCount: Any, values: Seq[Any]): JsonObject = {
+          val attrs = new JsonObject()
+          attrs.add("departmentName", name)
+          attrs.add("stdCount", stdCount)
+          optionColumns.map(_._1).zip(values).foreach { case (key, value) => attrs.add(key, value) }
+          indexed(s"dep-$departId-${String.valueOf(stdCount).hashCode}", "department-stats", attrs)
+        }
+        Seq(
+          line(s"$departName（$avg）", "", optionColumns.map(_ => "")),
+          line("", total, optionColumns.map { case (_, _, ids) =>
+            val count = ids.map(counts).sum
+            if (total == 0) 0d else round2(count * 100.0 / total)
+          }),
+        )
+      }
+    val rs = listJson(rows)
+    val meta = rs.getObject("meta", new JsonObject())
+    val optionMeta = new JsonArray()
+    optionColumns.foreach { case (key, name, _) =>
+      val item = new JsonObject()
+      item.add("key", key)
+      item.add("name", name)
+      optionMeta.add(item)
+    }
+    meta.add("options", optionMeta)
+    rs.add("meta", meta)
+    rs
   }
 
   /** 院系课程统计（旧 DepertmentCourseStat 语义：院系档次分布）。 */
   @response
   @mapping(value = "depertment-course-stat", methods = "get")
   def depertmentCourseStat(): Json = {
-    departmentChoiceConfig()
+    val semesterId = requiredSemesterId match {
+      case Some(id) => id
+      case None => return emptyList()
+    }
+    val query = OqlBuilder.from(classOf[CourseEvalStat], "stat")
+    query.where("stat.semester.id = :semesterId", semesterId)
+    val datas = entityDao.search(query)
+
+    def countsOf(stats: Iterable[CourseEvalStat]): Map[String, Int] = {
+      val counts = mutable.Map.empty[String, Int].withDefaultValue(0)
+      stats.foreach { stat => bucketKeyOf(stat.score).foreach(key => counts.put(key, counts(key) + 1)) }
+      counts.toMap
+    }
+
+    def lines(name: String, stats: Iterable[CourseEvalStat]): Seq[JsonObject] = {
+      val counts = countsOf(stats)
+      val total = stats.size
+      def line(rowName: String, rowType: String, ratio: Boolean): JsonObject = {
+        val attrs = new JsonObject()
+        attrs.add("departmentName", rowName)
+        attrs.add("rowType", rowType)
+        bucketKeys.foreach { key =>
+          val count = counts.getOrElse(key, 0)
+          attrs.add(key, if (ratio) (if (total == 0) 0d else round2(count * 100.0 / total)) else count)
+        }
+        indexed(s"dep-${name.hashCode}-${rowType.hashCode}", "department-stats", attrs)
+      }
+      Seq(line(name, "人数", ratio = false), line("", "学院比例（%）", ratio = true))
+    }
+
+    val departRows = datas.groupBy(s => Option(s.teachDepart).map(_.id).getOrElse(0))
+      .toSeq.sortBy(_._1)
+      .flatMap { case (_, stats) =>
+        val departName = stats.headOption.flatMap(s => Option(s.teachDepart)).map(_.name).getOrElse("")
+        val avg = if (stats.isEmpty) 0d else round2(stats.map(_.score.toDouble).sum / stats.size)
+        lines(s"$departName（$avg）", stats)
+      }
+    val schoolAvg = if (datas.isEmpty) 0d else round2(datas.map(_.score.toDouble).sum / datas.size)
+    val rows = departRows ++ lines(s"学校（$schoolAvg）", datas)
+    putGradeMeta(listJson(rows))
   }
 
   /** 明细列表（旧 DetailEvaluateList 语义）。 */
@@ -404,6 +560,35 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
     listJsonPaged(rows, datas)
   }
 
+  /** 课程详细列表导出（旧 detailEvaluateList 的“导出详细”）。 */
+  @mapping(value = "detail-evaluate-list/export", methods = "post")
+  def detailEvaluateListExport(): View = {
+    val semesterId = requiredSemesterId match {
+      case Some(id) => id
+      case None => return emptyExcel("课程详细列表.xlsx")
+    }
+    val query = OqlBuilder.from(classOf[CourseEvalStat], "stat")
+    query.where("stat.semester.id = :semesterId", semesterId)
+    intParam("department.id") foreach { id =>
+      query.where("stat.teachDepart.id = :departId", id)
+    }
+    query.orderBy("stat.score desc")
+    val datas = entityDao.search(query)
+    val titles = Seq[Any]("选课号", "教师", "下发", "有效", "院系",
+      "A.完全同意", "B.同意", "C.一般", "D.不同意", "E.完全不同意", "总分")
+    val rows = datas.map { stat =>
+      Seq[Any](
+        stat.crn.getOrElse(""),
+        if (null == stat.teacher) "" else stat.teacher.name,
+        enrolledCount(stat),
+        stat.tickets,
+        if (null == stat.teachDepart) "" else stat.teachDepart.name) ++
+        (0 until 5).map(i => stat.indicatorStats.lift(i).map(_.score).getOrElse("")) :+
+        stat.score
+    }
+    excelView("课程详细列表.xlsx", "课程详细列表", titles, rows)
+  }
+
   /** 课程明细结果（旧 DetailEvaluateResult：题目选项人数）。 */
   @response
   @mapping(value = "detail-evaluate-result", methods = "get")
@@ -413,9 +598,26 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
     getLong("id") foreach { id =>
       val stat = entityDao.get(classOf[CourseEvalStat], id)
       if (null != stat) {
+        val detail = new JsonObject()
+        detail.add("id", stat.id.toString)
+        detail.add("type", "course-eval-stats")
+        detail.add("seqNo", stat.crn.getOrElse(""))
+        detail.add("teacherName", if (null == stat.teacher) "" else stat.teacher.name)
+        detail.add("titleName",
+          if (null == stat.teacher || stat.teacher.title.isEmpty) "" else stat.teacher.title.get.name)
+        detail.add("departName", if (null == stat.teachDepart) "" else stat.teachDepart.name)
+        detail.add("disPlayAvgScore", stat.score)
+        detail.add("release", enrolledCount(stat))
+        detail.add("allTickets", stat.tickets)
+        detail.add("validTickets", stat.tickets)
+        data.add(detail)
+
         val options = stat.questionStats.flatMap(_.optionStats.map(_.option)).distinct
           .sortBy(o => -o.proportion)
         stat.questionStats foreach { questionStat =>
+          if (null != questionStat.question && questionStat.question.addition) {
+            // 附加题不计入课程明细，与旧 FTL 一致
+          } else {
           val row = new JsonObject()
           row.add("id", questionStat.id.toString)
           row.add("type", "course-question-stats")
@@ -429,11 +631,48 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
           row.add("average", questionStat.score)
           row.add("stddev", "")
           data.add(row)
+          }
         }
       }
     }
     rs.add("data", data)
     rs
+  }
+
+  /** 课程明细结果导出（旧 detailEvaluateResult 的“导出详细”）。 */
+  @mapping(value = "detail-evaluate-result/export", methods = "post")
+  def detailEvaluateResultExport(): View = {
+    val id = getLong("id").orElse(getLong("questionnaireStatId")) match {
+      case Some(value) => value
+      case None => return emptyExcel("课程详细列表.xlsx")
+    }
+    val stat = entityDao.get(classOf[CourseEvalStat], id)
+    if (null == stat) return emptyExcel("课程详细列表.xlsx")
+
+    val release = enrolledCount(stat)
+    val options = stat.questionStats.flatMap(_.optionStats.map(_.option)).distinct
+      .sortBy(o => -o.proportion)
+    val titles = Seq[Any]("选课号", "教师", "院系", "职称", "总分", "下发", "回收", "有效",
+      "问题内容", "选A", "选B", "选C", "选D", "选E", "均值")
+    val summary = Seq[Any](
+      stat.crn.getOrElse(""),
+      if (null == stat.teacher) "" else stat.teacher.name,
+      if (null == stat.teachDepart) "" else stat.teachDepart.name,
+      if (null == stat.teacher || stat.teacher.title.isEmpty) "" else stat.teacher.title.get.name,
+      stat.score,
+      release,
+      stat.tickets,
+      stat.tickets)
+    val rows = stat.questionStats.filter(q => null == q.question || !q.question.addition).map { questionStat =>
+      summary ++ Seq[Any](
+        if (null == questionStat.question) "" else questionStat.question.contents) ++
+        (0 until 5).map { idx =>
+          options.lift(idx).flatMap(o => questionStat.optionStats.find(_.option.id == o.id))
+            .map(_.amount).getOrElse("")
+        } :+ questionStat.score
+    }
+    val caption = "课程详细列表 " + (if (null == stat.course) "" else stat.course.name)
+    excelView("课程详细列表.xlsx", caption, titles, rows)
   }
 
   /** 教师历史评教（旧 evaluateTeachHistory：按 courseEvalStat.id 定位教师）。 */
@@ -455,15 +694,23 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
       else (if (null == stat.semester.year) stat.semester.code else stat.semester.year.name) + " " + stat.semester.name)
       attrs.add("crn", stat.crn.getOrElse(""))
       attrs.add("courseName", if (null == stat.course) "" else stat.course.name)
-      // CourseEvalStat 不含课程类别字段，列按历史缺失渲染为空
-      attrs.add("courseTypeName", "")
-      attrs.add("score", stat.score)
+      attrs.add("courseTypeName", if (null == stat.category) "" else stat.category.name)
+      attrs.add("score", round2(stat.score))
       attrs.add("validTickets", stat.tickets)
       attrs.add("departRank", stat.departRank)
       attrs.add("schoolRank", stat.schoolRank)
       indexed(stat.id, "course-eval-stats", attrs)
     }
-    listJsonPaged(rows, datas)
+    val rs = listJsonPaged(rows, datas)
+    val teacher = new JsonObject()
+    teacher.add("id", seed.teacher.id.toString)
+    teacher.add("name", seed.teacher.name)
+    teacher.add("title", seed.teacher.title.map(_.name).getOrElse(""))
+    teacher.add("departmentName", if (null == seed.teacher.department) "" else seed.teacher.department.name)
+    val meta = rs.getObject("meta", new JsonObject())
+    meta.add("teacher", teacher)
+    rs.add("meta", meta)
+    rs
   }
 
   // ------------------------------------------------------------------
@@ -528,20 +775,26 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
     val questionMap = entityDao.getAll(classOf[Question]).map(q => (q.id, q)).toMap
     val indicatorMap = entityDao.getAll(classOf[Indicator]).map(i => (i.id, i)).toMap
     val optionMap = entityDao.getAll(classOf[org.openurp.qos.evaluation.base.model.Option]).map(o => (o.id, o)).toMap
+    val grades = assessGrades
 
     wjStat foreach { evaObject =>
       val clazz = entityDao.get(classOf[Clazz], toLong(evaObject(0)))
-      if (null != clazz) {
+      val teacher = entityDao.get(classOf[org.openurp.base.hr.model.Teacher], toLong(evaObject(1)))
+      if (null != clazz && null != teacher) {
       val stat = new CourseEvalStat
       stat.crn = Some(clazz.crn)
       stat.course = clazz.course
       stat.semester = clazz.semester
       stat.project = clazz.project
       stat.teachDepart = clazz.teachDepart
-      stat.teacher = entityDao.get(classOf[org.openurp.base.hr.model.Teacher], toLong(evaObject(1)))
+      stat.teacher = teacher
+      stat.teacherDepart = Option(teacher.department).getOrElse(clazz.teachDepart)
+      stat.category = clazz.course.categories.toSeq.sortBy(_.id).headOption
+        .orElse(Option(entityDao.get(classOf[CourseCategory], 0))).orNull
       stat.updatedAt = Instant.now
       val avgScore = toDouble(evaObject(4))
       stat.score = (math.round(avgScore * 100) / 100.0).toFloat
+      stat.grade = gradeOf(stat.score, grades).orNull
       stat.tickets = toLong(evaObject(5)).toInt
 
       val questionStats = mutable.ListBuffer.empty[CourseQuestionStat]
@@ -577,6 +830,7 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
           indicatorMap.get(os._1) foreach { indicator =>
             val questionTs = new CourseIndicatorStat
             questionTs.score = os._3.doubleValue()
+            questionTs.grade = gradeOf(questionTs.score.toFloat, grades).orNull
             questionTs.stat = stat
             questionTs.indicator = indicator
             indicatorStats += questionTs
@@ -608,22 +862,37 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
   }
 
   /** AssessGrade 档次区间（好→差，按 minScore 降序）。 */
+  private def assessGrades: Seq[AssessGrade] = {
+    entityDao.search(OqlBuilder.from(classOf[AssessGrade], "criteriaItem")
+      .where("criteriaItem.criteria.id = :id", 1L)).toSeq.sortBy(g => -g.minScore)
+  }
+
   private def gradeRanges: Seq[(Float, Float)] = {
-    val grades = entityDao.search(OqlBuilder.from(classOf[AssessGrade], "criteriaItem")
-      .where("criteriaItem.criteria.id = :id", 1L))
-    grades.sortBy(g => -g.minScore).map(g => (g.minScore, g.maxScore))
+    assessGrades.map(g => (g.minScore, g.maxScore))
+  }
+
+  private def gradeOf(score: Float, grades: Seq[AssessGrade]): Option[AssessGrade] = {
+    grades.find(g => score >= g.minScore && score <= g.maxScore).orElse(grades.headOption)
+  }
+
+  private def bucketKeyOf(score: Float): Option[String] = {
+    gradeRanges.zipWithIndex.collectFirst {
+      case ((minScore, maxScore), idx)
+        if score >= minScore && (score < maxScore || (idx == gradeRanges.size - 1 && score <= maxScore)) => bucketKeys(idx)
+    }
   }
 
   /** 通用档次计数：groupPath 分组 × AssessGrade 区间。 */
-  private def bucketCounts(groupPath: String, alias: String, baseWhere: String,
-                           params: Map[String, Any],
+  private def bucketCounts(groupPath: String, alias: String,
+                           conditions: Map[String, Any],
                            gradeBuckets: Seq[(Float, Float)]): Map[String, Map[String, Int]] = {
     val result = mutable.Map.empty[String, Map[String, Int]]
     gradeBuckets.zipWithIndex foreach { case ((minScore, maxScore), idx) =>
       val query = OqlBuilder.from[Array[Any]](classOf[CourseEvalStat].getName, alias)
       query.select(s"$groupPath, count($alias.id)")
-      query.where(baseWhere)
-      params.foreach { case (k, v) => query.where(s"$k = :$k", v) }
+      conditions.zipWithIndex.foreach { case ((path, value), i) =>
+        query.where(s"$path = :p$i", value)
+      }
       query.where(s"$alias.score >= $minScore and $alias.score < $maxScore")
       query.groupBy(groupPath)
       entityDao.search(query) foreach { a =>
@@ -634,38 +903,53 @@ class CourseEvalStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
     result.toMap
   }
 
-  private def bucketAttrs(attrs: JsonObject, buckets: Map[String, Map[String, Int]], key: Any): Unit = {
-    val m = buckets.getOrElse(String.valueOf(key), Map.empty)
-    bucketKeys.foreach { k => attrs.add(k, m.getOrElse(k, 0)) }
-  }
-
-  /** 每个选项按比例档（1.0→score1 …）汇总的人数。 */
-  private def optionScoreBuckets(stat: CourseEvalStat): Seq[Long] = {
-    val allOptions = stat.questionStats.flatMap(_.optionStats.map(_.option)).distinct
-      .sortBy(o => -o.proportion)
-    val buckets = Array.fill(5)(0L)
-    stat.questionStats.foreach { qs =>
-      qs.optionStats.foreach { os =>
-        val idx = allOptions.indexWhere(_.id == os.option.id)
-        if (idx >= 0 && idx < 5) buckets(idx) += os.amount
-      }
+  /** 评价档次元数据：列 key 与 AssessGrade 顺序一一对应，供 SPA 动态生成表头。 */
+  private def gradeMeta(): JsonArray = {
+    val arr = new JsonArray()
+    assessGrades.zipWithIndex.foreach { case (grade, idx) =>
+      val item = new JsonObject()
+      item.add("key", bucketKeys.lift(idx).getOrElse(s"grade$idx"))
+      item.add("name", grade.name)
+      item.add("minScore", grade.minScore)
+      item.add("maxScore", grade.maxScore)
+      arr.add(item)
     }
-    buckets.toSeq
+    arr
   }
 
-  /** 院系选项均分（按比例档）。 */
-  private def departmentOptionAvgs(departId: Int, semesterId: Int): Seq[Double] = {
-    val query = OqlBuilder.from[Array[Any]](classOf[CourseEvalStat].getName, "stat")
-    query.join("stat.questionStats", "qs")
-    query.join("qs.optionStats", "os")
-    query.select("os.option.id, sum(os.amount), avg(qs.score)")
-    query.where("stat.teachDepart.id = :departId", departId)
-    query.where("stat.semester.id = :semesterId", semesterId)
-    query.groupBy("os.option.id")
-    val rows = entityDao.search(query)
-    val optionAmounts = rows.map(a => (toLong(a(0)) -> toLong(a(1)))).toMap
-    val options = entityDao.getAll(classOf[org.openurp.qos.evaluation.base.model.Option]).sortBy(o => -o.proportion)
-    options.take(5).map(o => optionAmounts.getOrElse(o.id, 0L).toDouble)
+  private def putGradeMeta(rs: JsonObject): JsonObject = {
+    val meta = rs.getObject("meta", new JsonObject())
+    meta.add("grades", gradeMeta())
+    rs.add("meta", meta)
+    rs
+  }
+
+  /** 按题目顺序取平均分；旧 FTL 用 question.priority 排序。 */
+  private def questionScores(stat: CourseEvalStat): Seq[Double] = {
+    stat.questionStats.sortBy { qs =>
+      if (null == qs.question) (0, 0L) else (qs.question.priority, qs.question.id)
+    }.map(qs => round2(qs.score)).toSeq
+  }
+
+  private def averageQuestionScores(stats: Iterable[CourseEvalStat], columns: Int): Seq[Double] = {
+    if (columns <= 0) return Seq.empty
+    val sums = Array.fill(columns)(0d)
+    var rows = 0
+    stats.foreach { stat =>
+      questionScores(stat).zipWithIndex.foreach { case (score, idx) =>
+        if (idx < columns) sums(idx) += score
+      }
+      rows += 1
+    }
+    sums.toSeq.map(v => if (rows == 0) 0d else round2(v / rows))
+  }
+
+  private def round2(value: Double): Double = math.round(value * 100) / 100.0
+
+  private def putNumberArray(target: JsonObject, key: String, values: Seq[Double]): Unit = {
+    val arr = new JsonArray()
+    values.foreach(v => arr.add(round2(v)))
+    target.add(key, arr)
   }
 
   private def enrolledCount(stat: CourseEvalStat): Long = {

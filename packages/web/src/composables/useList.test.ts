@@ -32,4 +32,16 @@ describe('useList（JSON:API 适配）', () => {
     await list.reload()
     expect(list.page.total).toBe(1)
   })
+
+  it('保留非 JSON:API 的扁平资源（明细接口）', async () => {
+    const list = useList(async () => ({
+      data: [
+        { id: '1', type: 'course-eval-stats', seqNo: '1401', teacherName: '孔晓波' },
+        { id: '2', type: 'course-question-stats', contents: '维度1' },
+      ],
+    }) as never)
+    await list.reload()
+    expect(list.rows.value[0]).toMatchObject({ id: '1', type: 'course-eval-stats', seqNo: '1401' })
+    expect(list.rows.value[1]).toMatchObject({ type: 'course-question-stats', contents: '维度1' })
+  })
 })

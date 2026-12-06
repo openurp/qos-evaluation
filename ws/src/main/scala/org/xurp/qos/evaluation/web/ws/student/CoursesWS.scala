@@ -23,12 +23,14 @@ import org.beangle.she.webmvc.QueryHelper
 import org.beangle.webmvc.annotation.{mapping, response}
 import org.openurp.base.hr.model.Teacher
 import org.openurp.base.model.Semester
+import org.openurp.base.std.model.Student
 import org.openurp.edu.clazz.model.{Clazz, CourseTaker}
 import org.openurp.qos.evaluation.clazz.model.{EvaluateResult, QuestionnaireClazz}
 import org.openurp.starter.web.support.StudentWSSupport
 
 import java.time.LocalDate
 import scala.collection.mutable.ListBuffer
+import scala.util.Try
 
 /** 学生课程问卷 WS：待评课程列表（移植旧 student CourseAction.search）。 */
 class CoursesWS extends StudentWSSupport {
@@ -36,7 +38,8 @@ class CoursesWS extends StudentWSSupport {
   @response
   @mapping(value = "", methods = "get")
   def index(): Json = {
-    val std = getStudent
+    val std = currentStudent
+    if (null == std) return pageDoc(Seq.empty)
     val semester = currentSemester
     val rows = ListBuffer.empty[JsonObject]
     if (null != semester) {
@@ -64,6 +67,9 @@ class CoursesWS extends StudentWSSupport {
     }
     pageDoc(rows.toSeq)
   }
+
+  /** 非学生会话下 StudentWSSupport.getStudent 会抛异常，这里降级为空数据。 */
+  private def currentStudent: Student = Try(getStudent).toOption.orNull
 
   /** 已评教集合：key 为 clazzId_teacherId（教师为空记 0），移植旧 getClazzIdAndTeacherIdOfResult。 */
   private def getClazzIdAndTeacherIdOfResult(student: org.openurp.base.std.model.Student, semester: Semester): collection.Map[String, String] = {
@@ -98,7 +104,7 @@ class CoursesWS extends StudentWSSupport {
         val semesters = entityDao.search(query)
         if (semesters.nonEmpty) semesters.head
         else {
-          val latest = OqlBuilder.from(classOf[Semester], "semester").orderBy("desc(semester.beginOn)")
+          val latest = OqlBuilder.from(classOf[Semester], "semester").orderBy("semester.beginOn desc")
           val all = entityDao.search(latest)
           if (all.nonEmpty) all.head else null
         }

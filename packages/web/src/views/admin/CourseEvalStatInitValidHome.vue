@@ -1,35 +1,35 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">初始有效结果</h2>
-      <div class="page-toolbar-actions">
+  <section class="page">
+    <header class="page-head">
+      <div><h2>初始有效结果</h2></div>
+      <div class="page-head-actions">
         <t-button variant="outline" @click="router.back()">返回</t-button>
       </div>
-    </div>
+    </header>
 
-    <div class="grid-card">
-      <table class="legacy-info-table" style="margin-bottom: 16px">
-        <thead>
-          <tr>
-            <th colspan="2" style="text-align: center">初始化评教结果</th>
-          </tr>
-        </thead>
-      </table>
-      <t-form :data="form" layout="vertical" style="max-width: 480px" @submit="onSubmit">
-        <t-form-item label="有效值" name="percent">
-          <t-input v-model="form.percent" placeholder="有效值" clearable style="width: 220px" />
-          <div style="color: #e34d59; font-size: 11px; margin-top: 4px">前后各舍去百分比。(1~50之间)</div>
+    <t-form
+      class="bui-form-panel bui-form-panel--compact"
+      label-align="right"
+      label-width="104px"
+      required-mark-position="left"
+      :data="form"
+      @submit="onSubmit"
+    >
+      <div class="bui-form-grid bui-form-grid--2 bui-form-grid--compact" style="--bui-form-columns: 2">
+        <div class="bui-form-section">初始化评教结果</div>
+        <t-form-item label="有效值" name="percent" tips="前后各舍去百分比。(1~50之间)">
+          <t-input v-model="form.percent" placeholder="有效值" clearable />
         </t-form-item>
         <t-form-item label="学年学期" name="semesterId">
-          <t-input v-model="form.semesterId" placeholder="学年学期" clearable style="width: 220px" />
+          <t-input v-model="form.semesterId" placeholder="学年学期" clearable />
         </t-form-item>
-        <t-form-item>
+        <div v-if="submitError" class="bui-form-field-wide empty-tip">{{ submitError }}</div>
+        <div class="bui-form-field-wide bui-form-actions">
           <t-button theme="primary" type="submit" :loading="submitting">开始初始化</t-button>
-        </t-form-item>
-      </t-form>
-      <div v-if="submitError" class="empty-tip">{{ submitError }}</div>
-    </div>
-  </div>
+        </div>
+      </div>
+    </t-form>
+  </section>
 </template>
 
 <script setup lang="ts">

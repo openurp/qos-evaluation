@@ -60,7 +60,7 @@ class QuestionnairesWS extends JsonApiWS[Questionnaire] with ProjectSupport {
   @response
   @mapping(value = "", methods = "delete")
   override def remove(): JsonObject = {
-    val ids = getIds("id", classOf[Long])
+    val ids = getRemoveIds().flatMap(v => scala.util.Try(v.toLong).toOption)
     if (ids.isEmpty) {
       return message("请选择一条记录")
     }

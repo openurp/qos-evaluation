@@ -1,57 +1,33 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">课程评教统计详细信息</h2>
-      <div class="page-toolbar-actions">
-        <t-button variant="outline" @click="router.back()">返回</t-button>
-      </div>
-    </div>
-
-    <div style="margin-bottom: 30px; border: 1px solid #006cb2">
-      <table class="legacy-info-table">
-        <tbody>
-          <tr>
-            <td class="title" style="text-align: center">课程序号</td>
-            <td style="padding-left: 10px">{{ pick(detail, 'crn') }}</td>
-            <td class="title" style="text-align: center">课程名称</td>
-            <td style="padding-left: 10px">{{ pick(detail, 'course', 'name') }}</td>
-            <td class="title" style="text-align: center">开课院系</td>
-            <td style="padding-left: 10px">{{ pick(detail, 'teachDepart', 'name') }}</td>
-          </tr>
-          <tr>
-            <td class="title" style="text-align: center">教师姓名</td>
-            <td style="padding-left: 10px">{{ pick(detail, 'teacher', 'name') }}</td>
-            <td class="title" style="text-align: center">参评人数</td>
-            <td style="padding-left: 10px">{{ pick(detail, 'tickets') }}</td>
-            <td class="title" style="text-align: center">总分</td>
-            <td style="padding-left: 10px">{{ pick(detail, 'score') }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="grid-card">
-      <table class="gridtable">
-        <thead>
-          <tr>
-            <th v-for="c in columns" :key="c.key">{{ c.title }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(row, i) in questionRows" :key="i">
-            <td v-for="c in columns" :key="c.key">{{ text(row[c.key]) }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div v-if="error" class="empty-tip">{{ error }}</div>
-      <div v-else-if="!loading && rows.length === 0" class="empty-tip">暂无数据</div>
-    </div>
-  </div>
+  <GridPage
+    title="课程评教统计详细信息"
+    :rows="questionRows"
+    :columns="columns"
+    :loading="loading"
+    :error="error"
+    :selectable="false"
+  >
+    <template #summary>
+      <t-descriptions :column="3" size="small" bordered>
+        <t-descriptions-item label="课程序号">{{ pick(detail, 'crn') }}</t-descriptions-item>
+        <t-descriptions-item label="课程名称">{{ pick(detail, 'course', 'name') }}</t-descriptions-item>
+        <t-descriptions-item label="开课院系">{{ pick(detail, 'teachDepart', 'name') }}</t-descriptions-item>
+        <t-descriptions-item label="教师姓名">{{ pick(detail, 'teacher', 'name') }}</t-descriptions-item>
+        <t-descriptions-item label="参评人数">{{ pick(detail, 'tickets') }}</t-descriptions-item>
+        <t-descriptions-item label="总分">{{ pick(detail, 'score') }}</t-descriptions-item>
+      </t-descriptions>
+    </template>
+    <template #actions>
+      <t-button variant="outline" @click="router.back()">返回</t-button>
+    </template>
+  </GridPage>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { DataGridColumn } from '@beangle/bui-vue'
+import GridPage from '@/components/GridPage.vue'
 import { useListPath } from '@/composables/useList'
 
 const router = useRouter()
@@ -61,16 +37,11 @@ const { rows, loading, error, reload } = useListPath('/admin/course-stat/info.js
   id: String(route.query.id ?? ''),
 })
 
-interface Column {
-  key: string
-  title: string
-}
-
-const columns: Column[] = [
-  { key: 'seq', title: '序号' },
-  { key: 'indicatorName', title: '问题分类' },
-  { key: 'contents', title: '问题内容' },
-  { key: 'score', title: '平均得分' },
+const columns: DataGridColumn[] = [
+  { colKey: 'seq', title: '序号' },
+  { colKey: 'indicatorName', title: '问题分类' },
+  { colKey: 'contents', title: '问题内容' },
+  { colKey: 'score', title: '平均得分' },
 ]
 
 const detail = computed(() => rows.value[0] ?? {})
@@ -83,10 +54,6 @@ function pick(source: unknown, ...keys: string[]): string {
     current = (current as Record<string, unknown>)[key]
   }
   return current == null || current === '' ? '-' : String(current)
-}
-
-function text(value: unknown): string {
-  return value == null ? '' : String(value)
 }
 
 onMounted(() => void reload())

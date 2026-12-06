@@ -1,46 +1,54 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">添加/修改列表</h2>
-      <div class="page-toolbar-actions">
+  <section class="page">
+    <header class="page-head">
+      <div><h2>添加/修改列表</h2></div>
+      <div class="page-head-actions">
         <t-button variant="outline" @click="goBack">返回</t-button>
       </div>
-    </div>
+    </header>
 
-    <div class="grid-card">
-      <t-form label-width="110px" @submit="submit">
-        <t-form-item label="编码:" required>
-          <t-input v-model="form.code" :maxlength="5" placeholder="问题类别编码" style="width: 220px" />
+    <t-form
+      class="bui-form-panel bui-form-panel--compact"
+      label-align="right"
+      label-width="104px"
+      required-mark-position="left"
+      @submit="submit"
+    >
+      <div class="bui-form-grid bui-form-grid--3 bui-form-grid--compact" style="--bui-form-columns: 3">
+        <t-form-item label="编码:" required-mark>
+          <t-input v-model="form.code" :maxlength="5" placeholder="问题类别编码" />
         </t-form-item>
-        <t-form-item label="名称:" required>
-          <t-input v-model="form.name" :maxlength="50" placeholder="问题类别名称" clearable style="width: 320px" />
+        <t-form-item label="名称:" required-mark>
+          <t-input v-model="form.name" :maxlength="50" placeholder="问题类别名称" clearable />
         </t-form-item>
         <t-form-item label="英文名:">
-          <t-input v-model="form.enName" :maxlength="40" clearable style="width: 320px" />
+          <t-input v-model="form.enName" :maxlength="40" clearable />
         </t-form-item>
-        <t-form-item label="生效日期:" required>
-          <t-date-picker v-model="form.beginOn" placeholder="开始日期" clearable style="width: 160px" />
-          <span class="date-sep">~</span>
-          <t-date-picker v-model="form.endOn" placeholder="结束日期" clearable style="width: 160px" />
+        <t-form-item class="bui-form-field-span-2" label="有效期:" required-mark>
+          <div class="date-range">
+            <t-date-picker v-model="form.beginOn" placeholder="开始日期" clearable />
+            <span class="date-sep">~</span>
+            <t-date-picker v-model="form.endOn" placeholder="结束日期" clearable />
+          </div>
         </t-form-item>
-        <t-form-item label="备注:">
+        <t-form-item class="bui-form-field-wide" label="备注:">
           <t-textarea
             v-model="form.remark"
             :maxlength="200"
             :autosize="{ minRows: 3, maxRows: 6 }"
-            style="width: 500px"
           />
         </t-form-item>
 
-        <div v-if="message" class="submit-message" :class="messageType">{{ message }}</div>
-
-        <div class="form-actions">
-          <t-button theme="primary" type="submit" :loading="submitting">提交</t-button>
-          <t-button variant="outline" @click="reset">重置</t-button>
+        <div v-if="message" class="bui-form-field-wide submit-message" :class="messageType">
+          {{ message }}
         </div>
-      </t-form>
-    </div>
-  </div>
+
+        <div class="bui-form-field-wide bui-form-actions">
+          <t-button theme="primary" type="submit" :loading="submitting">提交</t-button>
+        </div>
+      </div>
+    </t-form>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -112,16 +120,6 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
-
-function reset(): void {
-  form.code = ''
-  form.name = ''
-  form.enName = ''
-  form.beginOn = ''
-  form.endOn = ''
-  form.remark = ''
-  message.value = ''
 }
 
 function goBack(): void {

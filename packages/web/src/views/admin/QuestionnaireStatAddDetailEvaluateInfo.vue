@@ -1,41 +1,49 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">添加评价结果</h2>
-      <div class="page-toolbar-actions">
+  <section class="page">
+    <header class="page-head">
+      <div><h2>添加评价结果</h2></div>
+      <div class="page-head-actions">
         <t-button variant="outline" @click="goBack">返回</t-button>
       </div>
-    </div>
+    </header>
 
-    <div class="grid-card">
-      <t-form label-width="140px" @submit="submit">
-        <t-form-item label="学年度学期:" required>
-          <t-input v-model="form.semesterId" placeholder="学期编号" clearable style="width: 220px" />
+    <t-form
+      class="bui-form-panel bui-form-panel--compact"
+      label-align="right"
+      label-width="104px"
+      required-mark-position="left"
+      @submit="submit"
+    >
+      <div class="bui-form-grid bui-form-grid--3 bui-form-grid--compact" style="--bui-form-columns: 3">
+        <t-form-item label="学年度学期:" required-mark>
+          <t-input v-model="form.semesterId" placeholder="学期编号" clearable />
         </t-form-item>
         <t-form-item label="开课院系:">
-          <t-input v-model="form.departmentId" placeholder="院系编号" clearable style="width: 220px" />
+          <t-input v-model="form.departmentId" placeholder="院系编号" clearable />
         </t-form-item>
-        <t-form-item label="选择课程:" required>
-          <t-input v-model="form.taskId" placeholder="教学任务编号" clearable style="width: 220px" />
+        <t-form-item label="选择课程:" required-mark>
+          <t-input v-model="form.taskId" placeholder="教学任务编号" clearable />
         </t-form-item>
-        <t-form-item label="选择教师:" required>
-          <t-input v-model="form.teacherId" placeholder="教师编号" clearable style="width: 220px" />
+        <t-form-item label="选择教师:" required-mark>
+          <t-input v-model="form.teacherId" placeholder="教师编号" clearable />
         </t-form-item>
-        <t-form-item label="选择问题:" required>
-          <t-input v-model="form.questionId" placeholder="问题编号" clearable style="width: 220px" />
+        <t-form-item label="选择问题:" required-mark>
+          <t-input v-model="form.questionId" placeholder="问题编号" clearable />
         </t-form-item>
-        <t-form-item label="问题分值:" required>
-          <t-input v-model="form.score" placeholder="得分" clearable style="width: 220px" />
+        <t-form-item label="问题分值:" required-mark>
+          <t-input v-model="form.score" placeholder="得分" clearable />
         </t-form-item>
 
-        <div v-if="message" class="submit-message" :class="messageType">{{ message }}</div>
+        <div v-if="message" class="bui-form-field-wide submit-message" :class="messageType">
+          {{ message }}
+        </div>
 
-        <div class="form-actions">
+        <div class="bui-form-field-wide bui-form-actions">
           <t-button theme="primary" type="submit" :loading="submitting">添加</t-button>
         </div>
-      </t-form>
-    </div>
-  </div>
+      </div>
+    </t-form>
+  </section>
 </template>
 
 <script setup lang="ts">

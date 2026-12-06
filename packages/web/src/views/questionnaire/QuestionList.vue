@@ -23,6 +23,7 @@ import { apiClient } from '@/api/client'
 type Row = Record<string, any>
 
 const API = '/questionnaire/question/list.jsonapi'
+const REMOVE_API = '/questionnaire/question.jsonapi'
 const router = useRouter()
 const { rows, loading, error, page, reload, goto } = useListPath(API)
 
@@ -100,7 +101,7 @@ async function onAction(action: { code: string }, row?: Row): Promise<void> {
   if (action.code === 'remove') {
     if (!window.confirm('确认删除?')) return
     try {
-      await apiClient.delete(`${API}?id=${encodeURIComponent(text(row.id))}`)
+      await apiClient.delete(`${REMOVE_API}?id=${encodeURIComponent(text(row.id))}`)
       await reload()
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e)

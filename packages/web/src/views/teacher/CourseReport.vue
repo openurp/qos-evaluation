@@ -1,10 +1,13 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">课程评教结果分析报告</h2>
-    </div>
-
-    <div class="grid-card report-card">
+  <section class="page">
+    <section class="data-panel">
+      <header class="data-header">
+        <div class="data-title">
+          <h2>课程评教结果分析报告</h2>
+        </div>
+      </header>
+      <main class="data-region report-body">
+        <div class="report-card">
       <div v-if="error" class="empty-tip">{{ error }}</div>
       <div v-else-if="!loading && !loaded" class="empty-tip">暂无数据</div>
       <template v-else>
@@ -27,7 +30,7 @@
             <div class="indicator-bar-track">
               <div class="indicator-bar-fill" :style="{ width: `${item.percent}%` }" />
             </div>
-            <span class="indicator-score">{{ item.score }}</span>
+            <span class="indicator-score">{{ item.score.toFixed(2) }}</span>
           </div>
           <div class="indicator-analysis">
             排名：<b>{{ item.rank || '—' }}</b>
@@ -42,8 +45,10 @@
           课程在所属分类中的排名：<b>{{ stat.categoryRank || '—' }}</b>
         </div>
       </template>
-    </div>
-  </div>
+        </div>
+      </main>
+    </section>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -123,6 +128,9 @@ onMounted(async () => {
 .report-card {
   max-width: 900px;
   margin: 0 auto;
+}
+.report-body {
+  padding: 18px 20px;
 }
 .report-header {
   text-align: center;

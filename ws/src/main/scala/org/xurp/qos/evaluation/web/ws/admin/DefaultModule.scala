@@ -42,6 +42,7 @@ class DefaultModule extends BindModule {
     bind(classOf[QuestionnaireStatTeacherWS])
     bind(classOf[StdEvaluateSwitchWS])
     bind(classOf[DepartEvalStatWS])
+    bind(classOf[DepartEvalSearchWS])
     bind(classOf[TextEvaluationSearchWS])
   }
 }

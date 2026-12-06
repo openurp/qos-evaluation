@@ -1,32 +1,25 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">添加督导组评教</h2>
-      <div class="page-toolbar-actions">
-        <t-button theme="primary" :loading="submitting" @click="submit">提交</t-button>
-        <t-button variant="outline" @click="goBack">返回</t-button>
-      </div>
-    </div>
-
-    <div class="grid-card">
-      <table class="info-table">
-        <tbody>
-          <tr>
-            <th>教师工号:</th>
-            <td>{{ header.staffCode }}</td>
-            <th>教师姓名:</th>
-            <td>{{ header.teacherName }}</td>
-            <th>所在院系:</th>
-            <td>{{ header.department }}</td>
-          </tr>
-          <tr>
-            <th>开课院系:</th>
-            <td>{{ header.teachDepartment }}</td>
-            <th>评教总分:</th>
-            <td class="total-score" colspan="3">{{ header.totalScore }}</td>
-          </tr>
-        </tbody>
-      </table>
+  <section class="page">
+    <section class="data-panel">
+      <header class="data-header">
+        <div class="data-title">
+          <h2>添加督导组评教</h2>
+        </div>
+        <div class="data-header-tools">
+          <t-button theme="primary" :loading="submitting" @click="submit">提交</t-button>
+          <t-button variant="outline" @click="goBack">返回</t-button>
+        </div>
+      </header>
+      <main class="data-region report-body">
+      <t-descriptions :column="5" size="small" bordered>
+        <t-descriptions-item label="教师工号">{{ header.staffCode }}</t-descriptions-item>
+        <t-descriptions-item label="教师姓名">{{ header.teacherName }}</t-descriptions-item>
+        <t-descriptions-item label="所在院系">{{ header.department }}</t-descriptions-item>
+        <t-descriptions-item label="开课院系">{{ header.teachDepartment }}</t-descriptions-item>
+        <t-descriptions-item label="评教总分">
+          <span class="total-score">{{ header.totalScore }}</span>
+        </t-descriptions-item>
+      </t-descriptions>
 
       <div v-if="error" class="empty-tip">{{ error }}</div>
       <div v-else-if="!loading && questions.length === 0" class="empty-tip">暂无数据</div>
@@ -59,8 +52,9 @@
       </table>
 
       <div v-if="message" class="submit-message" :class="messageType">{{ message }}</div>
-    </div>
-  </div>
+      </main>
+    </section>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -193,6 +187,9 @@ function goBack(): void {
 </script>
 
 <style scoped>
+.report-body {
+  padding: 16px 18px;
+}
 .total-score {
   color: #d54941;
   font-weight: 700;

@@ -1,25 +1,21 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">初始有效结果</h2>
-    </div>
-
-    <div class="query-form">
-      <t-input v-model="semesterId" placeholder="学年学期" clearable style="width: 160px" />
-      <t-button variant="outline" @click="search">查询</t-button>
-    </div>
-
-    <div class="grid-card">
-      <DataGrid row-key="id" :data="rows" :columns="columns" :loading="loading" />
-      <div v-if="error" class="empty-tip">{{ error }}</div>
-      <div v-else-if="!loading && rows.length === 0" class="empty-tip">暂无数据</div>
-    </div>
-  </div>
+  <GridPage title="初始有效结果" :rows="rows" :columns="columns" :loading="loading" :error="error" @search="search">
+    <template #search>
+      <label class="query-field">
+        <span class="query-field-label">学年学期</span>
+        <t-input v-model="semesterId" placeholder="学年学期" clearable />
+      </label>
+      <div class="query-actions">
+        <t-button variant="outline" type="submit">查询</t-button>
+      </div>
+    </template>
+  </GridPage>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { DataGrid, type DataGridColumn } from '@beangle/bui-vue'
+import type { DataGridColumn } from '@beangle/bui-vue'
+import GridPage from '@/components/GridPage.vue'
 import { useListPath } from '@/composables/useList'
 
 const { rows, loading, error, reload } = useListPath(

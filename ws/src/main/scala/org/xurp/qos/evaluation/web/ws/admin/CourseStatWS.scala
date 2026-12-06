@@ -23,12 +23,16 @@ import org.beangle.data.dao.OqlBuilder
 import org.beangle.data.json.JsonAPI.Context
 import org.beangle.she.webmvc.QueryHelper
 import org.beangle.webmvc.annotation.{mapping, response}
+import org.beangle.webmvc.view.View
+import org.openurp.base.model.Department
+import org.openurp.code.edu.model.CourseCategory
+import org.openurp.qos.evaluation.base.model.AssessGrade
 import org.openurp.qos.evaluation.clazz.model.CourseEvalStat
 import org.openurp.starter.web.support.ProjectSupport
-import org.xurp.qos.evaluation.web.ws.JsonApiWS
+import org.xurp.qos.evaluation.web.ws.{ExcelExportSupport, JsonApiWS}
 
 /** 课程评教统计：列表、详情、分析报告、教师历史（旧 CourseStatAction）。 */
-class CourseStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
+class CourseStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport with ExcelExportSupport {
 
   @response
   @mapping(value = "", methods = "get")
@@ -125,6 +129,48 @@ class CourseStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
     listJson(rows, datas)
   }
 
+  /** 课程评教统计导出（旧 courseStat/list 的 action.exportData）。 */
+  @mapping(value = "export", methods = "post")
+  def exportData(): View = {
+    val query = OqlBuilder.from(classOf[CourseEvalStat], "courseEvalStat")
+    populateConditions(query)
+    queryByDepart(query, "courseEvalStat.teachDepart.id")
+    query.tailOrder("courseEvalStat.id")
+    val datas = entityDao.search(query)
+
+    val indicators = datas.flatMap(_.indicatorStats)
+      .groupBy(_.indicator.id).toSeq.sortBy(_._1)
+      .map { case (_, stats) =>
+        (stats.head.indicator.id, if (null == stats.head.indicator) "" else stats.head.indicator.name)
+      }
+    val titles = Seq[Any]("学年度", "学期", "课程序号", "课程代码", "课程名称", "开课院系", "课程分类",
+      "教师工号", "教师姓名", "总得分", "档次", "参评人数", "分类排名", "开课院系排名", "全校排名") ++
+      indicators.flatMap { case (_, name) => Seq(s"${name}得分", s"${name}排名") }
+    val rows = datas.map { stat =>
+      val indicatorMap = stat.indicatorStats.map(s => s.indicator.id -> s).toMap
+      Seq[Any](
+        if (null == stat.semester || null == stat.semester.year) "" else stat.semester.year.name,
+        if (null == stat.semester) "" else stat.semester.name,
+        stat.crn.getOrElse(""),
+        if (null == stat.course) "" else stat.course.code,
+        if (null == stat.course) "" else stat.course.name,
+        if (null == stat.teachDepart) "" else stat.teachDepart.name,
+        if (null == stat.category) "" else stat.category.name,
+        if (null == stat.teacher || null == stat.teacher.staff) "" else stat.teacher.staff.code,
+        if (null == stat.teacher) "" else stat.teacher.name,
+        stat.score,
+        if (null == stat.grade) "" else stat.grade.name,
+        stat.tickets,
+        stat.categoryRank,
+        stat.departRank,
+        stat.schoolRank) ++ indicators.flatMap { case (id, _) =>
+        val item = indicatorMap.get(id)
+        Seq(item.map(_.score).getOrElse(""), item.map(_.categoryRank).getOrElse(""))
+      }
+    }
+    excelView("课程评教统计.xlsx", "课程评教统计", titles, rows)
+  }
+
   private def statRowAttrs(stat: CourseEvalStat): JsonObject = {
     val attrs = new JsonObject()
     attrs.add("crn", stat.crn.getOrElse(""))
@@ -190,8 +236,32 @@ class CourseStatWS extends JsonApiWS[CourseEvalStat] with ProjectSupport {
     resource
   }
 
+  /** 查询下拉项（院系/课程大类/评价档次）。 */
+  @response
+  @mapping(value = "options", methods = "get")
+  def optionsData(): Json = {
+    val rs = new JsonObject()
+    val data = new JsonObject()
+    val departments = entityDao.search(OqlBuilder.from(classOf[Department], "depart")
+      .where("depart.teaching = :teaching", true).orderBy("depart.name"))
+    data.add("departments", departments.map(d => option(d.id, d.name)))
+    val categories = entityDao.getAll(classOf[CourseCategory]).sortBy(_.name)
+    data.add("categories", categories.map(c => option(c.id, c.name)))
+    val grades = entityDao.getAll(classOf[AssessGrade]).sortBy(_.grade)
+    data.add("grades", grades.map(g => option(g.id, g.name)))
+    rs.add("data", data)
+    rs
+  }
+
   override protected def configJsonApi(ctx: Context): Unit = {
     ctx.include[CourseEvalStat]("id")
+  }
+
+  private def option(id: Int, name: String): JsonObject = {
+    val o = new JsonObject()
+    o.add("id", id)
+    o.add("name", name)
+    o
   }
 
   private def listJson(rows: Iterable[JsonObject], datas: Seq[?]): JsonObject = {

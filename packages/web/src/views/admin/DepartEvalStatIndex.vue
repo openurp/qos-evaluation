@@ -8,6 +8,7 @@
     :page="page"
     :actions="gridActions"
     @page-change="goto"
+    @search="search"
     @action="onAction"
   >
     <template #actions>
@@ -21,7 +22,7 @@
     <template #search>
           <label class="query-field">
             <span class="query-field-label">学年学期</span>
-            <t-input v-model="semester" placeholder="请输入" clearable @enter="search" />
+            <t-input v-model="semester" placeholder="请输入" clearable />
           </label>
           <label class="query-field">
             <span class="query-field-label">开课院系</span>
@@ -29,7 +30,6 @@
         v-model="department"
         placeholder="请输入"
         clearable
-        @enter="search"
       />
           </label>
           <label class="query-field">
@@ -38,11 +38,10 @@
         v-model="questionnaire"
         placeholder="请输入"
         clearable
-        @enter="search"
       />
           </label>
           <div class="query-actions">
-            <t-button variant="outline" @click="search">查询</t-button>
+            <t-button variant="outline" type="submit">查询</t-button>
           </div>
         </template>
   </GridPage>

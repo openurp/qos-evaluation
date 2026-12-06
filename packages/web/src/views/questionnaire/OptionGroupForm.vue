@@ -1,21 +1,27 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">添加/修改选项组</h2>
-      <div class="page-toolbar-actions">
+  <section class="page">
+    <header class="page-head">
+      <div><h2>添加/修改选项组</h2></div>
+      <div class="page-head-actions">
         <t-button variant="outline" @click="addRow">添加</t-button>
         <t-button variant="outline" theme="danger" @click="deleteRow">删除</t-button>
         <t-button variant="outline" @click="goBack">返回</t-button>
       </div>
-    </div>
+    </header>
 
-    <div class="grid-card">
-      <t-form label-width="90px" @submit="submit">
-        <t-form-item label="名称:" required>
-          <t-input v-model="form.name" :maxlength="30" placeholder="选项组名称" clearable style="width: 320px" />
+    <t-form
+      class="bui-form-panel bui-form-panel--compact"
+      label-align="right"
+      label-width="104px"
+      required-mark-position="left"
+      @submit="submit"
+    >
+      <div class="bui-form-grid bui-form-grid--2 bui-form-grid--compact" style="--bui-form-columns: 2">
+        <t-form-item label="名称:" required-mark>
+          <t-input v-model="form.name" :maxlength="30" placeholder="选项组名称" clearable />
         </t-form-item>
 
-        <t-form-item label="选项:">
+        <t-form-item class="bui-form-field-wide" label="选项:">
           <table class="option-table">
             <thead>
               <tr>
@@ -36,15 +42,16 @@
           </table>
         </t-form-item>
 
-        <div v-if="message" class="submit-message" :class="messageType">{{ message }}</div>
-
-        <div class="form-actions">
-          <t-button theme="primary" type="submit" :loading="submitting">提交</t-button>
-          <t-button variant="outline" @click="reset">重置</t-button>
+        <div v-if="message" class="bui-form-field-wide submit-message" :class="messageType">
+          {{ message }}
         </div>
-      </t-form>
-    </div>
-  </div>
+
+        <div class="bui-form-field-wide bui-form-actions">
+          <t-button theme="primary" type="submit" :loading="submitting">提交</t-button>
+        </div>
+      </div>
+    </t-form>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -163,12 +170,6 @@ async function submit(): Promise<void> {
   }
 }
 
-function reset(): void {
-  form.name = ''
-  options.splice(0, options.length, emptyRow())
-  message.value = ''
-}
-
 function goBack(): void {
   void router.push('/questionnaire/option-group/list')
 }
@@ -188,7 +189,7 @@ onMounted(() => void load())
   text-align: center;
 }
 .option-table th {
-  background: #c7dbff;
+  background: var(--td-bg-color-container-hover, #f8fafc);
 }
 .submit-message {
   white-space: pre-line;

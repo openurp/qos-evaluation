@@ -15,11 +15,11 @@ importers:
   packages/web:
     dependencies:
       '@beangle/bui-vue':
-        specifier: 0.0.5
-        version: 0.0.5(tdesign-icons-vue-next@0.4.12(vue@3.5.45(typescript@6.0.3)))(tdesign-vue-next@1.20.11(vue@3.5.45(typescript@6.0.3)))(vue@3.5.45(typescript@6.0.3))
+        specifier: 0.0.6-dev.20261203010616
+        version: 0.0.6-dev.20261203010616(tdesign-icons-vue-next@0.4.12(vue@3.5.45(typescript@6.0.3)))(tdesign-vue-next@1.20.11(vue@3.5.45(typescript@6.0.3)))(vue@3.5.45(typescript@6.0.3))
       '@beangle/ems-app':
-        specifier: ^0.0.3
-        version: 0.0.3(tdesign-icons-vue-next@0.4.12(vue@3.5.45(typescript@6.0.3)))(tdesign-vue-next@1.20.11(vue@3.5.45(typescript@6.0.3)))(vue-router@4.6.5(vue@3.5.45(typescript@6.0.3)))(vue@3.5.45(typescript@6.0.3))
+        specifier: 0.0.4-dev.20261203120255
+        version: 0.0.4-dev.20261203120255(tdesign-icons-vue-next@0.4.12(vue@3.5.45(typescript@6.0.3)))(tdesign-vue-next@1.20.11(vue@3.5.45(typescript@6.0.3)))(vue-router@4.6.5(vue@3.5.45(typescript@6.0.3)))(vue@3.5.45(typescript@6.0.3))
       '@openurp/sdk-vue':
         specifier: 0.0.3-dev.20261109042748
         version: 0.0.3-dev.20261109042748(tdesign-icons-vue-next@0.4.12(vue@3.5.45(typescript@6.0.3)))(tdesign-vue-next@1.20.11(vue@3.5.45(typescript@6.0.3)))(vue-router@4.6.5(vue@3.5.45(typescript@6.0.3)))(vue@3.5.45(typescript@6.0.3))
@@ -88,8 +88,28 @@ packages:
       tdesign-vue-next: ^1.20.1
       vue: ^3.5.22
 
+  '@beangle/bui-vue@0.0.6-dev.20261203010616':
+    resolution: {integrity: sha512-2zzz2bfZEkwsHWmKj96UkNHRbVbMKk1lcdH4fUE/U9kjbOk/XfOjFAyJRJwKpuqDRYWHQixF7fhoILyjvC1oPw==}
+    peerDependencies:
+      tdesign-icons-vue-next: ^0.4.4
+      tdesign-vue-next: ^1.20.1
+      vue: ^3.5.22
+
   '@beangle/ems-app@0.0.3':
     resolution: {integrity: sha512-pJygOWXSJYWOHSI8w3dQAncA45fQuIpZDMysqaxm5U11w/qsFUOjGVHGY/iq6pZUNGzkZbX/4wO3hhgDvxlC3g==}
+    peerDependencies:
+      tdesign-icons-vue-next: '*'
+      tdesign-vue-next: '*'
+      vue: ^3.5.0
+      vue-router: ^4.5.0
+    peerDependenciesMeta:
+      tdesign-icons-vue-next:
+        optional: true
+      tdesign-vue-next:
+        optional: true
+
+  '@beangle/ems-app@0.0.4-dev.20261203120255':
+    resolution: {integrity: sha512-sKHKPnt2q2bIrpfHYroWnX1T9dnHYPCG0wCuberUQ9bgBvQNfRGbvm7Q3XVzsb4/UMMEynP81WgkZaJdNL4rpQ==}
     peerDependencies:
       tdesign-icons-vue-next: '*'
       tdesign-vue-next: '*'
@@ -1170,7 +1190,22 @@ snapshots:
       tdesign-vue-next: 1.20.11(vue@3.5.45(typescript@6.0.3))
       vue: 3.5.45(typescript@6.0.3)
 
+  '@beangle/bui-vue@0.0.6-dev.20261203010616(tdesign-icons-vue-next@0.4.12(vue@3.5.45(typescript@6.0.3)))(tdesign-vue-next@1.20.11(vue@3.5.45(typescript@6.0.3)))(vue@3.5.45(typescript@6.0.3))':
+    dependencies:
+      tdesign-icons-vue-next: 0.4.12(vue@3.5.45(typescript@6.0.3))
+      tdesign-vue-next: 1.20.11(vue@3.5.45(typescript@6.0.3))
+      vue: 3.5.45(typescript@6.0.3)
+
   '@beangle/ems-app@0.0.3(tdesign-icons-vue-next@0.4.12(vue@3.5.45(typescript@6.0.3)))(tdesign-vue-next@1.20.11(vue@3.5.45(typescript@6.0.3)))(vue-router@4.6.5(vue@3.5.45(typescript@6.0.3)))(vue@3.5.45(typescript@6.0.3))':
+    dependencies:
+      '@beangle/bui-vue': 0.0.5(tdesign-icons-vue-next@0.4.12(vue@3.5.45(typescript@6.0.3)))(tdesign-vue-next@1.20.11(vue@3.5.45(typescript@6.0.3)))(vue@3.5.45(typescript@6.0.3))
+      vue: 3.5.45(typescript@6.0.3)
+      vue-router: 4.6.5(vue@3.5.45(typescript@6.0.3))
+    optionalDependencies:
+      tdesign-icons-vue-next: 0.4.12(vue@3.5.45(typescript@6.0.3))
+      tdesign-vue-next: 1.20.11(vue@3.5.45(typescript@6.0.3))
+
+  '@beangle/ems-app@0.0.4-dev.20261203120255(tdesign-icons-vue-next@0.4.12(vue@3.5.45(typescript@6.0.3)))(tdesign-vue-next@1.20.11(vue@3.5.45(typescript@6.0.3)))(vue-router@4.6.5(vue@3.5.45(typescript@6.0.3)))(vue@3.5.45(typescript@6.0.3))':
     dependencies:
       '@beangle/bui-vue': 0.0.5(tdesign-icons-vue-next@0.4.12(vue@3.5.45(typescript@6.0.3)))(tdesign-vue-next@1.20.11(vue@3.5.45(typescript@6.0.3)))(vue@3.5.45(typescript@6.0.3))
       vue: 3.5.45(typescript@6.0.3)

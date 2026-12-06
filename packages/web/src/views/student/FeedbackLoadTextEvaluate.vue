@@ -1,24 +1,37 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">{{ title }}</h2>
-      <div class="page-toolbar-actions">
+  <section class="page">
+    <header class="page-head">
+      <div><h2>{{ title }}</h2></div>
+      <div class="page-head-actions">
         <t-button variant="outline" @click="goBack">返回</t-button>
       </div>
-    </div>
+    </header>
 
-    <div class="grid-card">
-      <t-form label-width="120px" @submit="submit">
+    <t-form
+      class="bui-form-panel bui-form-panel--compact"
+      label-align="right"
+      label-width="120px"
+      required-mark-position="left"
+      @submit="submit"
+    >
+      <div class="bui-form-grid bui-form-grid--3 bui-form-grid--compact" style="--bui-form-columns: 3">
         <t-form-item label="课程名称:">
           <span>{{ courseName || '—' }}</span>
         </t-form-item>
         <t-form-item label="教师姓名:">
           <span>{{ teacherName || '—' }}</span>
         </t-form-item>
-        <t-form-item label="评价对象:" required>
-          <t-radio-group v-model="evaluateByTeacher" :options="targetOptions" />
+        <t-form-item label="评价对象:" required-mark>
+          <t-radio-group
+            v-model="evaluateByTeacher"
+            class="bui-form-radio"
+            :options="targetOptions"
+            theme="button"
+            variant="outline"
+            size="small"
+          />
         </t-form-item>
-        <t-form-item label="授课意见(200字):" required>
+        <t-form-item class="bui-form-field-wide" label="授课意见(200字):" required-mark>
           <t-textarea
             v-model="opinion"
             :maxlength="200"
@@ -27,7 +40,7 @@
           />
         </t-form-item>
 
-        <t-form-item v-if="histories.length > 0" label="历史意见:">
+        <t-form-item v-if="histories.length > 0" class="bui-form-field-wide" label="历史意见:">
           <ul class="history-list">
             <li v-for="(item, index) in histories" :key="index">
               {{ item.content }}
@@ -36,15 +49,16 @@
           </ul>
         </t-form-item>
 
-        <div v-if="message" class="submit-message" :class="messageType">{{ message }}</div>
-
-        <div class="form-actions">
-          <t-button theme="primary" type="submit" :loading="submitting">保存</t-button>
-          <t-button variant="outline" @click="reset">重置</t-button>
+        <div v-if="message" class="bui-form-field-wide submit-message" :class="messageType">
+          {{ message }}
         </div>
-      </t-form>
-    </div>
-  </div>
+
+        <div class="bui-form-field-wide bui-form-actions">
+          <t-button theme="primary" type="submit" :loading="submitting">保存</t-button>
+        </div>
+      </div>
+    </t-form>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -103,12 +117,6 @@ async function load(): Promise<void> {
     // 详情接口不可用时保持空态，不阻断填写。
     histories.value = []
   }
-}
-
-function reset(): void {
-  evaluateByTeacher.value = '1'
-  opinion.value = ''
-  message.value = ''
 }
 
 async function submit(): Promise<void> {

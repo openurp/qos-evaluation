@@ -60,7 +60,7 @@ class EvaluateSwitchWS extends JsonApiWS[EvaluateSwitch] {
   @response
   @mapping(value = "", methods = "delete")
   override def remove(): JsonObject = {
-    val ids = getIds("id", classOf[Long])
+    val ids = getRemoveIds().flatMap(v => scala.util.Try(v.toLong).toOption)
     if (ids.isEmpty) return message("请选择一条记录")
     val query = OqlBuilder.from(classOf[EvaluateSwitch], "es")
     query.where("es.id in (:ids)", ids)

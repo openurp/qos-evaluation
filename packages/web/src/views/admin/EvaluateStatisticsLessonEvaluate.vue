@@ -8,40 +8,45 @@
     :page="page"
     :actions="gridActions"
     @page-change="goto"
+    @search="search"
     @action="onAction"
   >
     <template #search>
           <label class="query-field">
             <span class="query-field-label">课程序号</span>
-            <t-input v-model="crn" placeholder="请输入" clearable @enter="search" />
+            <t-input v-model="crn" placeholder="请输入" clearable />
           </label>
           <label class="query-field">
             <span class="query-field-label">课程名称</span>
-            <t-input v-model="courseName" placeholder="请输入" clearable @enter="search" />
+            <t-input v-model="courseName" placeholder="请输入" clearable />
           </label>
           <div class="query-actions">
-            <t-button variant="outline" @click="search">查询</t-button>
+            <t-button variant="outline" type="submit">查询</t-button>
           </div>
         </template>
   </GridPage>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { DataGridColumn } from '@beangle/bui-vue'
 import GridPage from '@/components/GridPage.vue'
 import { useListPath } from '@/composables/useList'
+import { useScoreColumns } from '@/composables/useScoreColumns'
+import { useStatFilters } from '@/composables/useStatFilters'
 
 const router = useRouter()
-const { rows, loading, error, page, reload, goto } = useListPath(
+const { rows, meta, loading, error, page, reload, goto } = useListPath(
   '/admin/evaluate-statistics/lesson-evaluate.jsonapi',
 )
 
+const { statQuery } = useStatFilters()
+const questionColumns = useScoreColumns(meta, 'questions', 'q_')
 const crn = ref('')
 const courseName = ref('')
 
-const columns: DataGridColumn[] = [
+const baseColumns: DataGridColumn[] = [
   { colKey: 'schoolRank', title: '全校排名' },
   { colKey: 'rank', title: '当前排名' },
   { colKey: 'teacherStaffCode', title: '工号' },
@@ -49,13 +54,23 @@ const columns: DataGridColumn[] = [
   { colKey: 'courseName', title: '课程名称' },
   { colKey: 'teacherDepartment', title: '教师所在院系' },
   { colKey: 'times', title: '人次' },
-  { colKey: 'totalScore', title: '总分' },
 ]
+const columns = computed<DataGridColumn[]>(() => [
+  ...baseColumns,
+  ...questionColumns.value,
+  { colKey: 'totalScore', title: '总分' },
+])
 
 const gridActions = [{ code: 'info', label: '查看', selection: 'one' as const }]
 
 function search(): void {
-  void reload({ query: { crn: crn.value || undefined, courseName: courseName.value || undefined } })
+  void reload({
+    query: {
+      ...statQuery(),
+      crn: crn.value || undefined,
+      courseName: courseName.value || undefined,
+    },
+  })
 }
 
 function onAction(action: { code: string }, row?: Record<string, unknown>) {
@@ -64,5 +79,5 @@ function onAction(action: { code: string }, row?: Record<string, unknown>) {
   }
 }
 
-onMounted(() => void reload())
+onMounted(() => search())
 </script>

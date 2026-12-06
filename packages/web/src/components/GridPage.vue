@@ -1,25 +1,29 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">{{ title }}</h2>
-      <div class="page-toolbar-actions">
-        <slot name="actions" />
-      </div>
-    </div>
+  <section class="page admin-list-page">
+    <section class="data-panel">
+      <header class="data-header">
+        <div class="data-title">
+          <h2>{{ title }}</h2>
+          <span class="data-count">{{ total }}</span>
+        </div>
+        <div class="data-header-tools">
+          <slot name="actions" />
+        </div>
+      </header>
 
-    <!--
-      列表工作台：bui-vue 官方约定（styles/workbench.css + styles/query-form.css）。
-      有搜索槽 → 左 query-panel（label:input 字段）+ 右数据区；无搜索槽 → 单列数据区。
-    -->
-    <section class="page-panel page-panel--workbench">
+      <div v-if="$slots.summary" class="detail-summary">
+        <slot name="summary" />
+      </div>
+
       <div class="data-workbench" :class="{ 'data-workbench--query': $slots.search }">
         <aside v-if="$slots.search" class="query-panel">
           <div class="query-title">查询条件</div>
-          <div class="query-fields">
+          <form class="query-fields" @submit.prevent="onSearch">
             <slot name="search" />
-          </div>
+          </form>
         </aside>
         <main class="data-region">
+          <div v-if="error" class="error">{{ error }}</div>
           <DataGrid
             :row-key="rowKey"
             :data="rows"
@@ -27,17 +31,18 @@
             :loading="loading"
             :pagination="pagination"
             :actions="gridActions"
+            :selectable="selectableRows"
+            :column-configurable="columnConfigurable"
+            toolbar-placement="auto"
             @page-change="onPageChange"
             @action="onAction"
           />
-          <!-- DataGrid 自带空态与分页，这里只补充错误信息 -->
-          <div v-if="error" class="empty-tip">{{ error }}</div>
         </main>
       </div>
     </section>
 
     <slot />
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -55,13 +60,28 @@ const props = withDefaults(
     rowKey?: string
     page?: { pageNumber: number; pageSize: number; total: number }
     actions?: DataGridAction[]
+    selectable?: boolean
+    columnConfigurable?: boolean
   }>(),
-  { loading: false, error: '', rowKey: 'id', page: undefined, actions: () => [] },
+  {
+    loading: false,
+    error: '',
+    rowKey: 'id',
+    page: undefined,
+    actions: () => [],
+    selectable: undefined,
+    columnConfigurable: true,
+  },
 )
 
 const emit = defineEmits<{
   pageChange: [pageNumber: number]
-  action: [action: DataGridAction, row: Record<string, unknown> | undefined]
+  search: []
+  action: [
+    action: DataGridAction,
+    row: Record<string, unknown> | undefined,
+    selectedRows: Record<string, unknown>[],
+  ]
 }>()
 
 const pagination = computed(() =>
@@ -70,13 +90,21 @@ const pagination = computed(() =>
     : undefined,
 )
 
+const total = computed(() => props.page?.total ?? props.rows.length)
 const gridActions = computed(() => props.actions)
+const selectableRows = computed(
+  () => props.selectable ?? props.actions.some((action) => Boolean(action.selection)),
+)
+
+function onSearch(): void {
+  emit('search')
+}
 
 function onPageChange(info: PageInfo): void {
   emit('pageChange', Number(info.current ?? 1))
 }
 
 function onAction(payload: { action: DataGridAction; selectedRows: Record<string, unknown>[] }): void {
-  emit('action', payload.action, payload.selectedRows[0])
+  emit('action', payload.action, payload.selectedRows[0], payload.selectedRows)
 }
 </script>

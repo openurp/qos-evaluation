@@ -24,6 +24,7 @@ import org.beangle.she.webmvc.QueryHelper
 import org.beangle.webmvc.annotation.{action, mapping, response}
 import org.openurp.base.hr.model.Teacher
 import org.openurp.base.model.Semester
+import org.openurp.base.std.model.Student
 import org.openurp.edu.clazz.model.{Clazz, CourseTaker}
 import org.openurp.qos.evaluation.clazz.model.Feedback
 import org.openurp.starter.web.support.StudentWSSupport
@@ -31,6 +32,7 @@ import org.openurp.starter.web.support.StudentWSSupport
 import java.time.{Instant, LocalDate, LocalDateTime, ZoneId}
 import java.time.format.DateTimeFormatter
 import scala.collection.mutable.ListBuffer
+import scala.util.Try
 
 /** 学生文字评教 WS（actionName=/student/{studentId}/feedbacks，移植旧 student FeedbackAction）。 */
 @action("feedbacks")
@@ -42,7 +44,8 @@ class FeedbackWS extends StudentWSSupport {
   @response
   @mapping(value = "", methods = "get")
   def index(): Json = {
-    val std = getStudent
+    val std = currentStudent
+    if (null == std) return pageDoc(Seq.empty)
     val semester = currentSemester
     val rows = ListBuffer.empty[JsonObject]
     if (null != semester) {
@@ -101,7 +104,8 @@ class FeedbackWS extends StudentWSSupport {
       }
       val textOpinion = get("textOpinion").getOrElse("")
       if (null != textOpinion && textOpinion.trim.nonEmpty) {
-        val std = getStudent
+        val std = currentStudent
+        if (null == std) return message("找不到学生信息")
         val clazz = entityDao.get(classOf[Clazz], clazzId)
         val teacher = entityDao.get(classOf[Teacher], teacherId)
         if (null == clazz || null == teacher) {
@@ -131,14 +135,15 @@ class FeedbackWS extends StudentWSSupport {
   @response
   @mapping(value = "remsg-list", methods = "get")
   def remsgList(): Json = {
-    val std = getStudent
+    val std = currentStudent
+    if (null == std) return pageDoc(Seq.empty)
     val semester = currentSemester
     val rows = ListBuffer.empty[JsonObject]
     if (null != semester) {
       val query = OqlBuilder.from(classOf[Feedback], "feedback")
       query.where("feedback.std = :std", std)
       query.where("feedback.semester = :semester", semester)
-      query.orderBy("desc(feedback.updatedAt)")
+      query.orderBy("feedback.updatedAt desc")
       val feedbacks = entityDao.search(query)
       feedbacks foreach { fb =>
         val attrs = new JsonObject()
@@ -159,7 +164,7 @@ class FeedbackWS extends StudentWSSupport {
 
   /** data[0]：课程/教师/历史意见顶层扁平。 */
   private def textEvaluateDoc(clazz: Clazz, teacher: Teacher): Json = {
-    val std = getStudent
+    val std = currentStudent
     val res = new JsonObject()
     res.add("id", clazz.id.toString)
     res.add("type", "feedback-evaluations")
@@ -186,7 +191,7 @@ class FeedbackWS extends StudentWSSupport {
     query.where("feedback.std = :student", std)
     query.where("feedback.crn = :crn", clazz.crn)
     query.where("feedback.teacher = :teacher", teacher)
-    query.orderBy("desc(feedback.updatedAt)")
+    query.orderBy("feedback.updatedAt desc")
     val feedbacks = entityDao.search(query)
     val histories = new JsonArray()
     feedbacks foreach { fb =>
@@ -239,7 +244,7 @@ class FeedbackWS extends StudentWSSupport {
         val semesters = entityDao.search(query)
         if (semesters.nonEmpty) semesters.head
         else {
-          val latest = OqlBuilder.from(classOf[Semester], "semester").orderBy("desc(semester.beginOn)")
+          val latest = OqlBuilder.from(classOf[Semester], "semester").orderBy("semester.beginOn desc")
           val all = entityDao.search(latest)
           if (all.nonEmpty) all.head else null
         }
@@ -316,4 +321,7 @@ class FeedbackWS extends StudentWSSupport {
     meta.add("message", msg)
     r
   }
+
+  /** 非学生会话下 StudentWSSupport.getStudent 会抛异常，这里降级为空数据。 */
+  private def currentStudent: Student = Try(getStudent).toOption.orNull
 }

@@ -8,19 +8,20 @@
     :page="page"
     :actions="gridActions"
     @page-change="goto"
+    @search="search"
     @action="onAction"
   >
     <template #search>
           <label class="query-field">
             <span class="query-field-label">学年学期</span>
-            <t-input v-model="semesterId" placeholder="请输入" clearable @enter="search" />
+            <t-input v-model="semesterId" placeholder="请输入" clearable />
           </label>
           <label class="query-field">
             <span class="query-field-label">课程序号</span>
-            <t-input v-model="crn" placeholder="请输入" clearable @enter="search" />
+            <t-input v-model="crn" placeholder="请输入" clearable />
           </label>
           <div class="query-actions">
-            <t-button variant="outline" @click="search">查询</t-button>
+            <t-button variant="outline" type="submit">查询</t-button>
           </div>
         </template>
     <template #actions>

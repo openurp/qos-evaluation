@@ -1,59 +1,63 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">评教问卷开关</h2>
-      <div class="page-toolbar-actions">
+  <section class="page">
+    <header class="page-head">
+      <div><h2>评教问卷开关</h2></div>
+      <div class="page-head-actions">
         <t-button variant="outline" @click="goBack">返回</t-button>
       </div>
-    </div>
+    </header>
 
-    <div class="grid-card">
-      <t-form label-width="110px" @submit="submit">
-        <t-form-item label="学年学期:" required>
-          <t-input v-model="form.semesterId" placeholder="学期编号" clearable style="width: 220px" />
+    <t-form
+      class="bui-form-panel bui-form-panel--compact"
+      label-align="right"
+      label-width="104px"
+      required-mark-position="left"
+      @submit="submit"
+    >
+      <div class="bui-form-grid bui-form-grid--3 bui-form-grid--compact" style="--bui-form-columns: 3">
+        <t-form-item label="学年学期" required-mark>
+          <t-input v-model="form.semesterId" placeholder="学期编号" clearable />
         </t-form-item>
-        <t-form-item label="问卷描述:">
+        <t-form-item label="问卷描述">
           <t-select
             v-model="form.questionnaireId"
             :options="questionnaireOptions"
             placeholder="请选择问卷"
             clearable
-            style="width: 320px"
           />
         </t-form-item>
-        <t-form-item label="开关状态:">
-          <t-select v-model="form.opened" :options="openedOptions" placeholder="请选择" style="width: 220px" />
+        <t-form-item label="开关状态">
+          <t-radio-group
+            v-model="form.opened"
+            class="bui-form-radio"
+            :options="openedOptions"
+            theme="button"
+            variant="outline"
+            size="small"
+          />
         </t-form-item>
-        <t-form-item label="开始结束时间:" required>
-          <t-date-picker
-            v-model="form.beginOn"
-            placeholder="开始日期"
-            style="width: 160px"
-            clearable
-          />
-          <span class="date-sep">~</span>
-          <t-date-picker
-            v-model="form.endOn"
-            placeholder="结束日期"
-            style="width: 160px"
-            clearable
-          />
+        <t-form-item class="bui-form-field-wide" label="开放时间" required-mark>
+          <div class="date-range">
+            <t-date-picker v-model="form.beginOn" placeholder="开始日期" clearable />
+            <span class="date-sep">~</span>
+            <t-date-picker v-model="form.endOn" placeholder="结束日期" clearable />
+          </div>
         </t-form-item>
 
-        <div v-if="message" class="submit-message" :class="messageType">{{ message }}</div>
+        <div v-if="message" class="bui-form-field-wide submit-message" :class="messageType">{{ message }}</div>
 
-        <div class="form-actions">
+        <div class="bui-form-field-wide form-actions">
           <t-button theme="primary" type="submit" :loading="submitting">提交</t-button>
-          <t-button variant="outline" @click="reset">重置</t-button>
         </div>
-      </t-form>
-    </div>
-  </div>
+      </div>
+    </t-form>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { unwrapMany } from '@beangle/ems-app'
 import { apiClient } from '@/api/client'
 
 type Row = Record<string, any>
@@ -87,7 +91,7 @@ const text = (value: unknown): string => (value === undefined || value === null 
 async function loadQuestionnaires(): Promise<void> {
   try {
     const doc = await apiClient.get('/questionnaire/questionnaires/list.jsonapi', { pageSize: 200 })
-    const list: Row[] = Array.isArray(doc.data) ? doc.data : []
+    const list: Row[] = unwrapMany(doc.data ?? [])
     questionnaireOptions.value = list.map((item) => ({
       label: text(item.description ?? item.title ?? item.id),
       value: text(item.id),
@@ -140,15 +144,6 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
-}
-
-function reset(): void {
-  form.semesterId = ''
-  form.questionnaireId = ''
-  form.opened = 'true'
-  form.beginOn = ''
-  form.endOn = ''
-  message.value = ''
 }
 
 function goBack(): void {

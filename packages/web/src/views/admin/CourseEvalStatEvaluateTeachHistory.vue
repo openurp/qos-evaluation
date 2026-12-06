@@ -1,73 +1,39 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">教师历史评教信息</h2>
-      <div class="page-toolbar-actions">
-        <t-button variant="outline" @click="router.back()">返回</t-button>
-      </div>
-    </div>
-
-    <div style="margin-bottom: 30px; border: 1px solid #006cb2">
-      <table class="legacy-info-table">
-        <tbody>
-          <tr>
-            <td class="title" style="text-align: center">教师姓名</td>
-            <td style="padding-left: 10px">{{ pick(detail, 'name') }}</td>
-            <td class="title" style="text-align: center">职称</td>
-            <td style="padding-left: 10px">{{ pick(detail, 'title', 'name') }}</td>
-            <td class="title" style="text-align: center">院系</td>
-            <td style="padding-left: 10px">{{ pick(detail, 'department', 'name') }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="grid-card">
-      <table class="gridtable">
-        <thead>
-          <tr>
-            <th v-for="c in columns" :key="c.key">{{ c.title }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(row, i) in rows" :key="i">
-            <td v-for="c in columns" :key="c.key">{{ text(row[c.key]) }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div v-if="error" class="empty-tip">{{ error }}</div>
-      <div v-else-if="!loading && rows.length === 0" class="empty-tip">暂无数据</div>
-    </div>
-  </div>
+  <GridPage
+    title="教师历史评教信息"
+    :rows="rows"
+    :columns="columns"
+    :loading="loading"
+    :error="error"
+    :selectable="false"
+  >
+    <template #summary>
+      <t-descriptions :column="3" size="small" bordered>
+        <t-descriptions-item label="教师姓名">{{ pick(detail, 'name') }}</t-descriptions-item>
+        <t-descriptions-item label="职称">{{ pick(detail, 'title') }}</t-descriptions-item>
+        <t-descriptions-item label="院系">{{ pick(detail, 'departmentName') }}</t-descriptions-item>
+      </t-descriptions>
+    </template>
+    <template #actions>
+      <t-button variant="outline" @click="router.back()">返回</t-button>
+    </template>
+  </GridPage>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import type { DataGridColumn } from '@beangle/bui-vue'
+import GridPage from '@/components/GridPage.vue'
 import { useListPath } from '@/composables/useList'
 
 const router = useRouter()
-const { rows, loading, error, reload } = useListPath(
+const route = useRoute()
+const { rows, meta, loading, error, reload } = useListPath(
   '/admin/course-eval-stat/evaluate-teach-history.jsonapi',
 )
 
-interface Column {
-  key: string
-  title: string
-}
-
-const columns: Column[] = [
-  { key: 'semester', title: '学年学期' },
-  { key: 'crn', title: '课程序号' },
-  { key: 'courseName', title: '课程名称' },
-  { key: 'courseTypeName', title: '课程类别' },
-  { key: 'score', title: '得分' },
-  { key: 'validTickets', title: '有效票数' },
-  { key: 'departRank', title: '院系排名' },
-  { key: 'schoolRank', title: '全校排名' },
-]
-
-const detail = computed(() => rows.value[0] ?? {})
+const detail = computed<Record<string, unknown>>(() => (meta.value?.teacher ?? {}) as Record<string, unknown>)
 
 function pick(source: unknown, ...keys: string[]): string {
   let current: unknown = source
@@ -78,9 +44,28 @@ function pick(source: unknown, ...keys: string[]): string {
   return current == null || current === '' ? '-' : String(current)
 }
 
-function text(value: unknown): string {
-  return value == null ? '' : String(value)
+function formatCell(row: Record<string, unknown>, key: string): string {
+  if (key === 'score') {
+    const num = Number(row[key])
+    if (Number.isFinite(num)) return num.toFixed(2)
+  }
+  return row[key] == null ? '' : String(row[key])
 }
 
-onMounted(() => void reload())
+type CellFn = NonNullable<DataGridColumn['cell']>
+const cell = (column: string): CellFn =>
+  ((_h: unknown, { row }: { row: Record<string, unknown> }) => formatCell(row, column)) as unknown as CellFn
+
+const columns: DataGridColumn[] = [
+  { colKey: 'semester', title: '学年学期' },
+  { colKey: 'crn', title: '课程序号' },
+  { colKey: 'courseName', title: '课程名称' },
+  { colKey: 'courseTypeName', title: '课程类别' },
+  { colKey: 'score', title: '得分', cell: cell('score') },
+  { colKey: 'validTickets', title: '有效票数' },
+  { colKey: 'departRank', title: '院系排名' },
+  { colKey: 'schoolRank', title: '全校排名' },
+]
+
+onMounted(() => void reload({ query: { id: String(route.query.id ?? route.query['courseEvalStat.id'] ?? '') } }))
 </script>

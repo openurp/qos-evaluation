@@ -18,13 +18,18 @@
 package org.xurp.qos.evaluation.web.ws.admin
 
 import org.beangle.commons.collection.page.Page
-import org.beangle.commons.json.{Json, JsonObject}
+import org.beangle.commons.json.{Json, JsonArray, JsonObject}
+import org.beangle.commons.lang.Strings
 import org.beangle.data.dao.OqlBuilder
 import org.beangle.data.json.JsonAPI.Context
 import org.beangle.she.webmvc.QueryHelper
 import org.beangle.webmvc.annotation.{mapping, response}
+import org.openurp.base.model.Semester
 import org.openurp.qos.evaluation.clazz.model.CourseEvalStat
 import org.xurp.qos.evaluation.web.ws.JsonApiWS
+
+import java.time.LocalDate
+import scala.util.Try
 
 /** 任务-问卷评教结果列表与详情（旧 CourseEvalSearchAction）。 */
 class CourseEvalSearchWS extends JsonApiWS[CourseEvalStat] {
@@ -34,9 +39,17 @@ class CourseEvalSearchWS extends JsonApiWS[CourseEvalStat] {
   def index(): Json = {
     val query = getQueryBuilder
     // 视图传 courseEvalStat.clazz.crn，模型字段为 crn（Option[String]），手工翻译条件
-    get("courseEvalStat.clazz.crn").filter(org.beangle.commons.lang.Strings.isNotBlank) foreach { crn =>
+    get("courseEvalStat.clazz.crn").filter(Strings.isNotBlank) foreach { crn =>
       query.where("courseEvalStat.crn = :crn", crn)
     }
+    // 学年学期：传参则过滤；未传/空串表示查全部。
+    // 首次进入的“默认当前学期”由前端显式传入，避免清空后又被后端兜底回当前学期。
+    get("semester.id").orElse(get("courseEvalStat.semester.id"))
+      .filter(Strings.isNotBlank) foreach { v =>
+        Try(v.trim.toInt) foreach { sid =>
+          query.where("courseEvalStat.semester.id = :esid", sid)
+        }
+      }
 
     val datas = entityDao.search(query)
     val rows = datas map { stat =>
@@ -104,6 +117,29 @@ class CourseEvalSearchWS extends JsonApiWS[CourseEvalStat] {
     }
     rs.add("data", data)
     rs
+  }
+
+  /** 学年学期下拉数据（已开始的学期，倒序）；current 标记当前学期。 */
+  @response
+  @mapping(value = "semesters", methods = "get")
+  def semesters(): Json = {
+    val today = LocalDate.now
+    val list = entityDao.search(OqlBuilder.from(classOf[Semester], "semester")
+      .where("semester.beginOn <= :today", today)
+      .orderBy("semester.beginOn desc"))
+    val data = new JsonArray()
+    list foreach { s =>
+      val o = new JsonObject()
+      o.add("id", s.id.toString)
+      o.add("code", s.code)
+      o.add("name", s.name)
+      o.add("schoolYear", if (null == s.year) "" else s.year.name)
+      o.add("beginOn", s.beginOn.toString)
+      o.add("endOn", s.endOn.toString)
+      o.add("current", !s.beginOn.isAfter(today) && !s.endOn.isBefore(today))
+      data.add(o)
+    }
+    data
   }
 
   override protected def configJsonApi(ctx: Context): Unit = {

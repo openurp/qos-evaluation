@@ -8,18 +8,16 @@
     :page="page"
     :actions="gridActions"
     @page-change="goto"
+    @search="reload"
     @action="onAction"
   >
-    <template #actions>
-      <t-button theme="primary" @click="createNew">添加问卷</t-button>
-    </template>
     <template #search>
           <label class="query-field">
             <span class="query-field-label">问卷描述</span>
-            <t-input v-model="keyword" placeholder="请输入" clearable @enter="reload" />
+            <t-input v-model="keyword" placeholder="请输入" clearable />
           </label>
           <div class="query-actions">
-            <t-button variant="outline" @click="reload">查询</t-button>
+            <t-button variant="outline" type="submit">查询</t-button>
           </div>
         </template>
   </GridPage>
@@ -44,12 +42,15 @@ const columns: DataGridColumn[] = [
 ]
 
 const gridActions = [
+  { code: 'add', label: '新增', theme: 'primary' as const },
   { code: 'edit', label: '修改' },
   { code: 'remove', label: '删除', theme: 'danger' as const, selection: 'one' as const },
 ]
 
 function onAction(action: { code: string }, row?: Record<string, unknown>) {
-  if (action.code === 'edit' && row) {
+  if (action.code === 'add') {
+    createNew()
+  } else if (action.code === 'edit' && row) {
     router.push(`/questionnaire/questionnaire/form?id=${row.id}`)
   }
 }

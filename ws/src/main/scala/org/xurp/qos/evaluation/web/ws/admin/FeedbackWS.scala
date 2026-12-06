@@ -19,19 +19,21 @@ package org.xurp.qos.evaluation.web.ws.admin
 
 import org.beangle.commons.collection.page.Page
 import org.beangle.commons.json.{Json, JsonObject}
+import org.beangle.data.dao.OqlBuilder
 import org.beangle.data.json.JsonAPI.Context
 import org.beangle.she.webmvc.QueryHelper
 import org.beangle.webmvc.annotation.{mapping, response}
+import org.beangle.webmvc.view.View
 import org.openurp.base.model.Project
 import org.openurp.qos.evaluation.clazz.model.Feedback
 import org.openurp.starter.web.support.ProjectSupport
-import org.xurp.qos.evaluation.web.ws.JsonApiWS
+import org.xurp.qos.evaluation.web.ws.{ExcelExportSupport, JsonApiWS}
 
 import java.time.format.DateTimeFormatter
 import java.time.{Instant, LocalDateTime, ZoneId}
 
 /** 过程文字评价列表（旧 FeedbackAction：按可见院系过滤）。 */
-class FeedbackWS extends JsonApiWS[Feedback] with ProjectSupport {
+class FeedbackWS extends JsonApiWS[Feedback] with ProjectSupport with ExcelExportSupport {
 
   private val dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
@@ -55,6 +57,30 @@ class FeedbackWS extends JsonApiWS[Feedback] with ProjectSupport {
       rowResource(feedback.id, "feedbacks", attrs)
     }
     listJson(rows, datas)
+  }
+
+  /** 过程文字评教导出（旧 feedback/list 的 action.exportData）。 */
+  @mapping(value = "export", methods = "post")
+  def exportData(): View = {
+    given project: Project = getProject
+    val query = OqlBuilder.from(classOf[Feedback], "feedback")
+    populateConditions(query)
+    query.where("feedback.teachDepart in(:departs)", getDeparts)
+    query.tailOrder("feedback.id")
+    val datas = entityDao.search(query)
+    val titles = Seq[Any]("课程序号", "课程代码", "课程名称", "教师工号", "教师姓名", "内容", "学号", "学生姓名")
+    val rows = datas.map { feedback =>
+      Seq[Any](
+        if (null == feedback.crn) "" else feedback.crn,
+        if (null == feedback.course) "" else feedback.course.code,
+        if (null == feedback.course) "" else feedback.course.name,
+        if (null == feedback.teacher || null == feedback.teacher.staff) "" else feedback.teacher.staff.code,
+        if (null == feedback.teacher) "" else feedback.teacher.name,
+        if (null == feedback.contents) "" else feedback.contents,
+        if (null == feedback.std) "" else feedback.std.code,
+        if (null == feedback.std) "" else feedback.std.name)
+    }
+    excelView("课程文字评教.xlsx", "课程文字评教", titles, rows)
   }
 
   override protected def configJsonApi(ctx: Context): Unit = {

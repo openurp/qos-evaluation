@@ -19,7 +19,8 @@ package org.xurp.qos.evaluation.web.ws
 
 import org.beangle.commons.collection.Collections
 import org.beangle.commons.collection.page.Page
-import org.beangle.commons.json.{Json, JsonObject}
+import org.beangle.commons.lang.Strings
+import org.beangle.commons.json.{Json, JsonArray, JsonObject}
 import org.beangle.data.dao.EntityDao
 import org.beangle.data.json.JsonAPI
 import org.beangle.data.model.Entity
@@ -79,6 +80,14 @@ abstract class JsonApiWS[T <: Entity[?]] extends ActionSupport, EntityAction[T],
     message("保存成功")
   }
 
+  /** 删除 id：兼容 ?id=1 / ?ids=1,2 与框架惯用的 {simpleEntityName}.id / {simpleEntityName}Ids。 */
+  protected def getRemoveIds(): List[String] = {
+    val direct = getAll("id").toList.map(_.toString) ++
+      getAll("ids").toList.flatMap(v => Strings.split(v.toString, ",").toList)
+    val ids = direct.map(_.trim).filter(_.nonEmpty)
+    if (ids.nonEmpty) ids else getIds(simpleEntityName)
+  }
+
   protected def message(msg: String): JsonObject = {
     val r = new JsonObject()
     val meta = new JsonObject()
@@ -95,6 +104,16 @@ abstract class JsonApiWS[T <: Entity[?]] extends ActionSupport, EntityAction[T],
     given ctx: JsonAPI.Context = buildJsonApiContext()
 
     val model = getModel(id)
+    if (null == model) {
+      val r = new JsonObject()
+      val errors = new JsonArray()
+      val e = new JsonObject()
+      e.add("status", "404")
+      e.add("title", "记录不存在")
+      errors.add(e)
+      r.add("errors", errors)
+      return r
+    }
     val resources = Collections.newBuffer[JsonAPI.Resource]
     resources.addOne(toResource(model))
     resources.addAll(loadExtr(model))
@@ -112,7 +131,7 @@ abstract class JsonApiWS[T <: Entity[?]] extends ActionSupport, EntityAction[T],
   @response
   def remove(): JsonObject = {
     val et = entityDao.domain.getEntity(entityClass).get
-    val models = getModels[T](et, getIds(simpleEntityName, classOf[String]).map(x => convertId2(et, x)))
+    val models = getModels[T](et, getRemoveIds().map(x => convertId2(et, x)))
     remove(models)
     val r = new JsonObject()
     val meta = new JsonObject()

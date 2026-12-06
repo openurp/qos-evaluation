@@ -8,6 +8,7 @@
     :page="page"
     :actions="gridActions"
     @page-change="goto"
+    @search="search"
     @action="onAction"
   >
     <template #actions>
@@ -16,10 +17,10 @@
     <template #search>
           <label class="query-field">
             <span class="query-field-label">院系</span>
-            <t-input v-model="department" placeholder="请输入" clearable @enter="search" />
+            <t-select v-model="department" :options="departOptions" placeholder="请选择" clearable />
           </label>
           <div class="query-actions">
-            <t-button variant="outline" @click="search">查询</t-button>
+            <t-button variant="outline" type="submit">查询</t-button>
           </div>
         </template>
     <template #default>
@@ -29,41 +30,64 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import type { DataGridColumn } from '@beangle/bui-vue'
 import GridPage from '@/components/GridPage.vue'
 import { useListPath } from '@/composables/useList'
+import { useMetaColumns } from '@/composables/useScoreColumns'
+import { apiClient } from '@/api/client'
 
 const router = useRouter()
-const { rows, loading, error, page, reload, goto } = useListPath(
+const route = useRoute()
+const { rows, meta, loading, error, page, reload, goto } = useListPath(
   '/admin/course-eval-stat/dep-history-stat.jsonapi',
 )
 
-const department = ref('')
+const department = ref(String(route.query['department.id'] ?? '20'))
+const departOptions = ref<{ label: string; value: string }[]>([])
 
-// 评价档次列（好/较好/中/较差/差）取自 FTL 中评估标准名称；区间随 assessCriteria 动态，此处省略
-const columns: DataGridColumn[] = [
+const gradeColumns = useMetaColumns(meta, 'grades')
+const columns = computed<DataGridColumn[]>(() => [
   { colKey: 'semester', title: '学年学期' },
   { colKey: 'total', title: '总数' },
-  { colKey: 'good', title: '好' },
-  { colKey: 'better', title: '较好' },
-  { colKey: 'medium', title: '中' },
-  { colKey: 'poor', title: '较差' },
-  { colKey: 'worst', title: '差' },
-]
+  ...gradeColumns.value,
+])
 
 const gridActions = [{ code: 'detail', label: '比较明细', selection: 'one' as const }]
 
 function search(): void {
-  void reload({ query: { 'department.id': department.value || undefined } })
+  void reload({
+    query: {
+      'semester.id': String(route.query['semester.id'] ?? '') || undefined,
+      'department.id': department.value || undefined,
+    },
+  })
 }
 
 function onAction(action: { code: string }, row?: Record<string, unknown>) {
   if (action.code === 'detail' && row) {
-    router.push(`/admin/course-eval-stat/department-history-detail?id=${row.id}`)
+    const semesterId = String(row.id ?? '').replace(/^sem-/, '')
+    const departId = department.value.trim()
+    const query = new URLSearchParams()
+    if (semesterId) query.set('semester.id', semesterId)
+    if (departId) query.set('department.id', departId)
+    router.push(`/admin/course-eval-stat/department-history-detail?${query.toString()}`)
   }
 }
 
-onMounted(() => void reload())
+onMounted(async () => {
+  try {
+    const doc = await apiClient.get('/admin/evaluate-statistics/options.jsonapi')
+    const data: any = Array.isArray(doc.data) ? undefined : doc.data
+    departOptions.value = (data?.departments ?? []).map((item: any) => ({
+      label: String(item.name ?? item.id),
+      value: String(item.id),
+    }))
+  } catch {
+    departOptions.value = []
+  }
+  search()
+})
 </script>

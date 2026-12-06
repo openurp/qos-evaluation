@@ -25,17 +25,19 @@ import org.beangle.data.dao.OqlBuilder
 import org.beangle.data.json.JsonAPI.Context
 import org.beangle.she.webmvc.QueryHelper
 import org.beangle.webmvc.annotation.{mapping, response}
+import org.beangle.webmvc.view.View
 import org.openurp.base.hr.model.Teacher
 import org.openurp.base.model.Semester
-import org.openurp.qos.evaluation.clazz.model.{FinalTeacherScore, QuestionResult}
+import org.openurp.edu.clazz.model.CourseTaker
+import org.openurp.qos.evaluation.clazz.model.{EvaluateResult, FinalTeacherScore, QuestionResult}
 import org.openurp.qos.evaluation.department.model.{DepartEvaluate, SupervisiorEvaluate}
-import org.xurp.qos.evaluation.web.ws.JsonApiWS
+import org.xurp.qos.evaluation.web.ws.{ExcelExportSupport, JsonApiWS}
 
 import java.time.LocalDate
 import scala.util.Try
 
 /** 教师总评分数：列表、明细、统计（旧 FinalTeacherScoreAction）。 */
-class FinalTeacherScoreWS extends JsonApiWS[FinalTeacherScore] {
+class FinalTeacherScoreWS extends JsonApiWS[FinalTeacherScore] with ExcelExportSupport {
 
   @response
   @mapping(value = "", methods = "get")
@@ -73,15 +75,52 @@ class FinalTeacherScoreWS extends JsonApiWS[FinalTeacherScore] {
     listJsonPaged(rows, datas)
   }
 
+  /** 教师评教最终结果导出（旧 finalTeacherScore/list 的 !export）。 */
+  @mapping(value = "export", methods = "post")
+  def exportData(): View = {
+    val query = OqlBuilder.from(classOf[FinalTeacherScore], "finalTeacherScore")
+    populateConditions(query)
+    requiredSemesterId foreach { id =>
+      query.where("finalTeacherScore.semester.id = :semesterId", id)
+    }
+    query.tailOrder("finalTeacherScore.id")
+    val datas = entityDao.search(query)
+    val titles = Seq[Any]("教师工号", "教师姓名", "教师所属院系", "学年学期",
+      "学生评教", "督导评教", "院系评教", "最后得分", "全校排名", "院系排名")
+    val rows = datas.map { finalScore =>
+      Seq[Any](
+        if (null == finalScore.teacher || null == finalScore.teacher.staff) "" else finalScore.teacher.staff.code,
+        if (null == finalScore.teacher) "" else finalScore.teacher.name,
+        if (null == finalScore.teacher || null == finalScore.teacher.department) ""
+        else finalScore.teacher.department.name,
+        if (null == finalScore.semester) "" else finalScore.semester.code,
+        finalScore.stdScore,
+        finalScore.supviScore,
+        finalScore.departScore,
+        finalScore.score,
+        finalScore.schoolRank,
+        finalScore.departRank)
+    }
+    excelView("finalTeacherScore.xlsx", "教师评教最终结果", titles, rows)
+  }
+
   /** 明细：教师学期问题选项平均分（FinalTeacherScoreInfo.vue）。 */
   @response
   @mapping(value = "info", methods = "get")
   def infoData(): Json = {
     val rs = new JsonObject()
     val data = new JsonArray()
+    val meta = new JsonObject()
+    val detail = new JsonObject()
     getLong("id") foreach { id =>
       val finalScore = entityDao.get(classOf[FinalTeacherScore], id)
       if (null != finalScore && null != finalScore.teacher) {
+        detail.add("teacherName", finalScore.teacher.name)
+        detail.add("titleName", finalScore.teacher.title.map(_.name).getOrElse(""))
+        detail.add("score", finalScore.score)
+        detail.add("numbers", issuedCount(finalScore))
+        detail.add("number2", recoveredCount(finalScore, validOnly = false))
+        detail.add("number1", recoveredCount(finalScore, validOnly = true))
         val query = OqlBuilder.from[Array[Any]](
           s"${classOf[QuestionResult].getName} questionResult, " +
             s"${classOf[org.openurp.qos.evaluation.clazz.model.EvaluateResult].getName} evaluateResult")
@@ -104,8 +143,40 @@ class FinalTeacherScoreWS extends JsonApiWS[FinalTeacherScore] {
         }
       }
     }
+    meta.add("detail", detail)
+    rs.add("meta", meta)
     rs.add("data", data)
     rs
+  }
+
+  /** 问卷下发数量：该教师本学期所授教学任务的选课人数。 */
+  private def issuedCount(finalScore: FinalTeacherScore): Long = {
+    if (null == finalScore.semester) return 0L
+    try {
+      val query = OqlBuilder.from[Long](classOf[CourseTaker].getName, "ct")
+      query.select("count(distinct ct.id)")
+      query.where("ct.clazz.semester.id = :semesterId", finalScore.semester.id)
+      query.join("ct.clazz.teachers", "teacher")
+      query.where("teacher.id = :teacherId", finalScore.teacher.id)
+      entityDao.search(query).headOption.getOrElse(0L)
+    } catch {
+      case _: Exception => 0L
+    }
+  }
+
+  /** 问卷回收/有效数量。 */
+  private def recoveredCount(finalScore: FinalTeacherScore, validOnly: Boolean): Long = {
+    if (null == finalScore.semester) return 0L
+    try {
+      val query = OqlBuilder.from[Long](classOf[EvaluateResult].getName, "evaluateResult")
+      query.select("count(distinct evaluateResult.id)")
+      query.where("evaluateResult.teacher.id = :teacherId", finalScore.teacher.id)
+      query.where("evaluateResult.clazz.semester.id = :semesterId", finalScore.semester.id)
+      if (validOnly) query.where("evaluateResult.statType = 1")
+      entityDao.search(query).headOption.getOrElse(0L)
+    } catch {
+      case _: Exception => 0L
+    }
   }
 
   /** 统计评教结果（旧 stat()：学生×0.5 + 督导×0.3 + 院系×0.2）。 */

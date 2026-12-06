@@ -8,53 +8,46 @@
     :page="page"
     :actions="gridActions"
     @page-change="goto"
+    @search="search"
     @action="onAction"
   >
     <template #search>
-          <label class="query-field">
-            <span class="query-field-label">课程序号</span>
-            <t-input v-model="crn" placeholder="请输入" clearable @enter="search" />
-          </label>
-          <label class="query-field">
-            <span class="query-field-label">课程代码</span>
-            <t-input
-        v-model="courseCode"
-        placeholder="请输入"
-        clearable
-        @enter="search"
-      />
-          </label>
-          <label class="query-field">
-            <span class="query-field-label">课程名称</span>
-            <t-input
-        v-model="courseName"
-        placeholder="请输入"
-        clearable
-        @enter="search"
-      />
-          </label>
-          <label class="query-field">
-            <span class="query-field-label">教师工号</span>
-            <t-input
-        v-model="teacherStaffCode"
-        placeholder="请输入"
-        clearable
-        @enter="search"
-      />
-          </label>
-          <label class="query-field">
-            <span class="query-field-label">教师姓名</span>
-            <t-input
-        v-model="teacherName"
-        placeholder="请输入"
-        clearable
-        @enter="search"
-      />
-          </label>
-          <div class="query-actions">
-            <t-button variant="outline" @click="search">查询</t-button>
-          </div>
-        </template>
+      <label class="query-field">
+        <span class="query-field-label">学年学期</span>
+        <t-select v-model="semesterId" :options="semesterOptions" placeholder="全部" clearable />
+      </label>
+      <label class="query-field">
+        <span class="query-field-label">课程序号</span>
+        <t-input v-model="crn" placeholder="请输入" clearable />
+      </label>
+      <label class="query-field">
+        <span class="query-field-label">课程代码</span>
+        <t-input v-model="courseCode" placeholder="请输入" clearable />
+      </label>
+      <label class="query-field">
+        <span class="query-field-label">课程名称</span>
+        <t-input v-model="courseName" placeholder="请输入" clearable />
+      </label>
+      <label class="query-field">
+        <span class="query-field-label">教师工号</span>
+        <t-input v-model="teacherStaffCode" placeholder="请输入" clearable />
+      </label>
+      <label class="query-field">
+        <span class="query-field-label">教师姓名</span>
+        <t-input v-model="teacherName" placeholder="请输入" clearable />
+      </label>
+      <label class="query-field">
+        <span class="query-field-label">课程大类</span>
+        <t-select v-model="categoryId" :options="categoryOptions" placeholder="全部" clearable />
+      </label>
+      <label class="query-field">
+        <span class="query-field-label">评价档次</span>
+        <t-select v-model="gradeId" :options="gradeOptions" placeholder="全部" clearable />
+      </label>
+      <div class="query-actions">
+        <t-button variant="outline" type="submit">查询</t-button>
+      </div>
+    </template>
   </GridPage>
 </template>
 
@@ -62,19 +55,43 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { DataGridColumn } from '@beangle/bui-vue'
+import { MessagePlugin } from 'tdesign-vue-next'
 import GridPage from '@/components/GridPage.vue'
 import { useListPath } from '@/composables/useList'
+import { apiClient } from '@/api/client'
+import { exportForm } from '@/utils/download'
+
+interface Option {
+  label: string
+  value: string
+}
+
+interface SemesterOption {
+  id: string
+  name?: string
+  code?: string
+  schoolYear?: string
+  current?: boolean
+}
 
 const router = useRouter()
 const { rows, loading, error, page, reload, goto } = useListPath(
   '/admin/course-stat-search.jsonapi',
 )
 
+const semesterId = ref('')
 const crn = ref('')
 const courseCode = ref('')
 const courseName = ref('')
 const teacherStaffCode = ref('')
 const teacherName = ref('')
+const categoryId = ref('')
+const gradeId = ref('')
+const exporting = ref(false)
+
+const semesterOptions = ref<Option[]>([])
+const categoryOptions = ref<Option[]>([])
+const gradeOptions = ref<Option[]>([])
 
 const columns: DataGridColumn[] = [
   { colKey: 'crn', title: '课程序号' },
@@ -88,16 +105,52 @@ const columns: DataGridColumn[] = [
   { colKey: 'tickets', title: '参评人数' },
 ]
 
-const gridActions = [{ code: 'info', label: '查看详情', selection: 'one' as const }]
+const gridActions = [
+  { code: 'info', label: '查看详情', selection: 'one' as const },
+  { code: 'export', label: '导出' },
+]
+
+function semesterLabel(s: SemesterOption): string {
+  const year = s.schoolYear || ''
+  const name = s.name || s.code || ''
+  return year ? `${year}学年${name}学期` : String(name)
+}
+
+function toOptions(list: any[] | undefined): Option[] {
+  return (list ?? []).map((x) => ({ label: String(x.name ?? x.label ?? x.id), value: String(x.id) }))
+}
+
+async function loadOptions(): Promise<void> {
+  try {
+    const list = await apiClient.getPlain<SemesterOption[]>('/admin/course-eval-search/semesters')
+    semesterOptions.value = list.map((s) => ({ label: semesterLabel(s), value: String(s.id) }))
+    const current = list.find((s) => s.current)
+    if (current) semesterId.value = String(current.id)
+  } catch {
+    semesterOptions.value = []
+  }
+  try {
+    const doc = await apiClient.get('/admin/course-stat-search/options.jsonapi')
+    const data: any = Array.isArray(doc.data) ? undefined : doc.data
+    categoryOptions.value = toOptions(data?.categories)
+    gradeOptions.value = toOptions(data?.grades)
+  } catch {
+    categoryOptions.value = []
+    gradeOptions.value = []
+  }
+}
 
 function search(): void {
   void reload({
     query: {
+      'courseEvalStat.semester.id': semesterId.value || undefined,
       'courseEvalStat.crn': crn.value || undefined,
       'courseEvalStat.course.code': courseCode.value || undefined,
       'courseEvalStat.course.name': courseName.value || undefined,
       'courseEvalStat.teacher.staff.code': teacherStaffCode.value || undefined,
       'courseEvalStat.teacher.name': teacherName.value || undefined,
+      'courseEvalStat.category.id': categoryId.value || undefined,
+      'courseEvalStat.grade.id': gradeId.value || undefined,
     },
   })
 }
@@ -105,8 +158,35 @@ function search(): void {
 function onAction(action: { code: string }, row?: Record<string, unknown>) {
   if (action.code === 'info' && row) {
     router.push(`/admin/course-stat/info?id=${row.id}`)
+  } else if (action.code === 'export') {
+    void exportData()
   }
 }
 
-onMounted(() => void reload())
+async function exportData(): Promise<void> {
+  exporting.value = true
+  try {
+    await exportForm('/admin/course-stat-search/export.jsonapi', {
+      'courseEvalStat.semester.id': semesterId.value || undefined,
+      'courseEvalStat.crn': crn.value || undefined,
+      'courseEvalStat.course.code': courseCode.value || undefined,
+      'courseEvalStat.course.name': courseName.value || undefined,
+      'courseEvalStat.teacher.staff.code': teacherStaffCode.value || undefined,
+      'courseEvalStat.teacher.name': teacherName.value || undefined,
+      'courseEvalStat.category.id': categoryId.value || undefined,
+      'courseEvalStat.grade.id': gradeId.value || undefined,
+    }, '院系任务评教统计.xlsx')
+  } catch (e) {
+    MessagePlugin.error(e instanceof Error ? e.message : String(e))
+  } finally {
+    exporting.value = false
+  }
+}
+
+onMounted(async () => {
+  await loadOptions()
+  await reload({
+    query: { 'courseEvalStat.semester.id': semesterId.value || undefined },
+  })
+})
 </script>

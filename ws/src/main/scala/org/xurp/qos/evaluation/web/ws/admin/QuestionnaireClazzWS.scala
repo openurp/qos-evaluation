@@ -25,6 +25,8 @@ import org.beangle.data.dao.OqlBuilder
 import org.beangle.data.json.JsonAPI.Context
 import org.beangle.she.webmvc.QueryHelper
 import org.beangle.webmvc.annotation.{mapping, response}
+import org.openurp.base.model.Department
+import org.openurp.code.edu.model.CourseType
 import org.openurp.edu.clazz.model.Clazz
 import org.openurp.qos.evaluation.base.model.Questionnaire
 import org.openurp.qos.evaluation.clazz.model.QuestionnaireClazz
@@ -49,7 +51,9 @@ class QuestionnaireClazzWS extends JsonApiWS[QuestionnaireClazz] with ProjectSup
       query.where("teacher.name like :teacherName", "%" + teacherName + "%")
     }
     val questionnaireId = getLong("questionnaire.id").getOrElse(-1L)
-    if (questionnaireId != -1L && questionnaireId != 0L) {
+    if (questionnaireId == 0L) {
+      query.where("questionnaireClazz.questionnaire is null")
+    } else if (questionnaireId != -1L) {
       query.where("questionnaireClazz.questionnaire.id = :questionnaireId", questionnaireId)
     }
     get(Order.OrderStr).orElse(get("sort")) foreach { order => query.orderBy(order) }
@@ -70,6 +74,24 @@ class QuestionnaireClazzWS extends JsonApiWS[QuestionnaireClazz] with ProjectSup
       rowResource(qc.id, "questionnaire-clazzes", attrs)
     }
     listJson(rows, datas)
+  }
+
+  /** 查询下拉项（使用问卷/课程类别/开课院系）。 */
+  @response
+  @mapping(value = "options", methods = "get")
+  def optionsData(): Json = {
+    val rs = new JsonObject()
+    val data = new JsonObject()
+    val questionnaires = entityDao.getAll(classOf[Questionnaire]).sortBy(_.description)
+    data.add("questionnaires", questionnaires.map(q => option(q.id, q.description)))
+    val courseTypes = entityDao.getAll(classOf[CourseType]).sortBy(_.name)
+    data.add("courseTypes", courseTypes.map(c => option(c.id, c.name)))
+    val departments = entityDao.search(
+      OqlBuilder.from(classOf[Department], "depart").where("depart.teaching = :teaching", true)
+        .orderBy("depart.name"))
+    data.add("departments", departments.map(d => option(d.id, d.name)))
+    rs.add("data", data)
+    rs
   }
 
   /** 缺失问卷的教学任务列表（旧 clazzList.ftl）。 */
@@ -143,6 +165,13 @@ class QuestionnaireClazzWS extends JsonApiWS[QuestionnaireClazz] with ProjectSup
 
   override protected def configJsonApi(ctx: Context): Unit = {
     ctx.include[QuestionnaireClazz]("id")
+  }
+
+  private def option(id: Number, name: String): JsonObject = {
+    val o = new JsonObject()
+    o.add("id", id)
+    o.add("name", name)
+    o
   }
 
   private def rowResource(id: Long, typ: String, attrs: JsonObject): JsonObject = {

@@ -1,17 +1,20 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">问卷详细信息</h2>
-      <div class="page-toolbar-actions">
-        <t-button variant="outline" @click="goBack">返回</t-button>
-      </div>
-    </div>
-
-    <div class="grid-card">
+  <section class="page">
+    <section class="data-panel">
+      <header class="data-header">
+        <div class="data-title">
+          <h2>问卷详细信息</h2>
+        </div>
+        <div class="data-header-tools">
+          <t-button variant="outline" @click="goBack">返回</t-button>
+        </div>
+      </header>
+      <main class="data-region report-body">
       <pre v-if="header.title" class="questionnaire-title">{{ header.title }}</pre>
-      <div class="questionnaire-meta">
-        问卷描述：{{ header.description || '—' }}&nbsp;&nbsp;&nbsp;&nbsp;问卷制作部门：{{ header.depart || '—' }}
-      </div>
+      <t-descriptions :column="2" size="small" bordered>
+        <t-descriptions-item label="问卷描述">{{ header.description || '—' }}</t-descriptions-item>
+        <t-descriptions-item label="问卷制作部门">{{ header.depart || '—' }}</t-descriptions-item>
+      </t-descriptions>
 
       <div v-if="error" class="empty-tip">{{ error }}</div>
       <div v-else-if="!loading && rows.length === 0" class="empty-tip">暂无数据</div>
@@ -39,8 +42,9 @@
           </tr>
         </tbody>
       </table>
-    </div>
-  </div>
+      </main>
+    </section>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -123,18 +127,19 @@ function goBack(): void {
 
 <style scoped>
 .questionnaire-title {
-  margin: 0 0 8px;
+  margin: 0 0 12px;
   text-align: center;
   font-weight: 600;
   white-space: pre-wrap;
 }
-.questionnaire-meta {
-  text-align: center;
-  font-weight: 600;
+.report-body {
+  padding: 16px 18px;
+}
+.report-body .t-descriptions {
   margin-bottom: 12px;
 }
 .question-table th {
-  background: #c7dbff;
+  background: var(--td-bg-color-container-hover, #f8fafc);
 }
 .question-table td.left {
   text-align: left;

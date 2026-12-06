@@ -23,6 +23,8 @@ import org.beangle.commons.json.{Json, JsonArray, JsonObject}
 import org.beangle.data.dao.OqlBuilder
 import org.beangle.she.webmvc.QueryHelper
 import org.beangle.webmvc.annotation.{mapping, response}
+import org.openurp.edu.clazz.model.CourseTaker
+import org.openurp.qos.evaluation.clazz.model.{DepartEvalStat, EvaluateResult, QuestionResult, QuestionnaireClazz}
 import org.openurp.qos.evaluation.department.model.DepartEvaluate
 import org.xurp.qos.evaluation.web.ws.JsonApiWS
 

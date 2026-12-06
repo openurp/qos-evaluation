@@ -7,23 +7,24 @@
     :error="error"
     :page="page"
     @page-change="goto"
+    @search="searchNow"
   >
     <template #search>
           <label class="query-field">
             <span class="query-field-label">课程序号</span>
-            <t-input v-model="search.crn" placeholder="请输入" clearable @enter="searchNow" />
+            <t-input v-model="search.crn" placeholder="请输入" clearable />
           </label>
           <label class="query-field">
             <span class="query-field-label">课程代码</span>
-            <t-input v-model="search.code" placeholder="请输入" clearable @enter="searchNow" />
+            <t-input v-model="search.code" placeholder="请输入" clearable />
           </label>
           <label class="query-field">
             <span class="query-field-label">课程名称</span>
-            <t-input v-model="search.name" placeholder="请输入" clearable @enter="searchNow" />
+            <t-input v-model="search.name" placeholder="请输入" clearable />
           </label>
           <label class="query-field">
             <span class="query-field-label">教师姓名</span>
-            <t-input v-model="search.teacher" placeholder="请输入" clearable @enter="searchNow" />
+            <t-input v-model="search.teacher" placeholder="请输入" clearable />
           </label>
           <label class="query-field">
             <span class="query-field-label">课程大类</span>
@@ -44,7 +45,7 @@
       />
           </label>
           <div class="query-actions">
-            <t-button variant="outline" @click="searchNow">查询</t-button>
+            <t-button variant="outline" type="submit">查询</t-button>
           </div>
         </template>
   </GridPage>

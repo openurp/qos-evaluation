@@ -1,24 +1,27 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">学生反馈</h2>
-    </div>
-
-    <div class="grid-card">
-      <div class="comment-head">
-        <strong>{{ crn }}</strong>&nbsp; {{ courseName }}&nbsp; {{ teacherName }}
-      </div>
-      <div v-if="error" class="empty-tip">{{ error }}</div>
-      <div v-else-if="!loading && comments.length === 0" class="empty-tip">暂无数据</div>
-      <ul v-else class="comment-list">
-        <li v-for="(comment, index) in comments" :key="String(comment.id ?? index)">
-          <span class="comment-index">{{ index + 1 }}</span>
-          <span class="comment-content">{{ contentOf(comment) }}</span>
-          <small class="comment-time">{{ timeOf(comment) }}</small>
-        </li>
-      </ul>
-    </div>
-  </div>
+  <section class="page">
+    <section class="data-panel">
+      <header class="data-header">
+        <div class="data-title">
+          <h2>学生反馈</h2>
+        </div>
+      </header>
+      <main class="data-region report-body">
+        <div class="comment-head">
+          <strong>{{ crn }}</strong>&nbsp; {{ courseName }}&nbsp; {{ teacherName }}
+        </div>
+        <div v-if="error" class="empty-tip">{{ error }}</div>
+        <div v-else-if="!loading && comments.length === 0" class="empty-tip">暂无数据</div>
+        <ul v-else class="comment-list">
+          <li v-for="(comment, index) in comments" :key="String(comment.id ?? index)">
+            <span class="comment-index">{{ index + 1 }}</span>
+            <span class="comment-content">{{ contentOf(comment) }}</span>
+            <small class="comment-time">{{ timeOf(comment) }}</small>
+          </li>
+        </ul>
+      </main>
+    </section>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -85,6 +88,9 @@ onMounted(async () => {
 .comment-head {
   margin-bottom: 12px;
   font-size: 15px;
+}
+.report-body {
+  padding: 16px 18px;
 }
 .comment-list {
   list-style: none;

@@ -19,8 +19,8 @@
     "package": "pnpm run build && node ../../scripts/zip-dist.mjs release/qos-evaluation-web.zip"
   },
   "dependencies": {
-    "@beangle/bui-vue": "0.0.5",
-    "@beangle/ems-app": "^0.0.3",
+    "@beangle/bui-vue": "0.0.6-dev.20261203010616",
+    "@beangle/ems-app": "0.0.4-dev.20261203120255",
     "@openurp/sdk-vue": "0.0.3-dev.20261109042748",
     "tdesign-icons-vue-next": "^0.4.4",
     "tdesign-vue-next": "^1.20.1",

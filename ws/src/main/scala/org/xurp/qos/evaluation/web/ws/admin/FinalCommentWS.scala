@@ -19,18 +19,20 @@ package org.xurp.qos.evaluation.web.ws.admin
 
 import org.beangle.commons.collection.page.Page
 import org.beangle.commons.json.{Json, JsonObject}
+import org.beangle.data.dao.OqlBuilder
 import org.beangle.data.json.JsonAPI.Context
 import org.beangle.she.webmvc.QueryHelper
 import org.beangle.webmvc.annotation.{mapping, response}
+import org.beangle.webmvc.view.View
 import org.openurp.qos.evaluation.clazz.model.FinalComment
 import org.openurp.starter.web.support.ProjectSupport
-import org.xurp.qos.evaluation.web.ws.JsonApiWS
+import org.xurp.qos.evaluation.web.ws.{ExcelExportSupport, JsonApiWS}
 
 import java.time.format.DateTimeFormatter
 import java.time.{Instant, LocalDateTime, ZoneId}
 
 /** 期末文字评价列表（旧 FinalCommentAction：按数据权限院系过滤）。 */
-class FinalCommentWS extends JsonApiWS[FinalComment] with ProjectSupport {
+class FinalCommentWS extends JsonApiWS[FinalComment] with ProjectSupport with ExcelExportSupport {
 
   private val dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
@@ -53,6 +55,29 @@ class FinalCommentWS extends JsonApiWS[FinalComment] with ProjectSupport {
       rowResource(finalComment.id, "final-comments", attrs)
     }
     listJson(rows, datas)
+  }
+
+  /** 期末文字评价导出（旧 finalComment/list 的 action.exportData）。 */
+  @mapping(value = "export", methods = "post")
+  def exportData(): View = {
+    val query = OqlBuilder.from(classOf[FinalComment], "finalComment")
+    populateConditions(query)
+    queryByDepart(query, "finalComment.teachDepart")
+    query.tailOrder("finalComment.id")
+    val datas = entityDao.search(query)
+    val titles = Seq[Any]("课程序号", "课程代码", "课程名称", "教师工号", "教师姓名", "内容", "学号", "学生姓名")
+    val rows = datas.map { finalComment =>
+      Seq[Any](
+        if (null == finalComment.crn) "" else finalComment.crn,
+        if (null == finalComment.course) "" else finalComment.course.code,
+        if (null == finalComment.course) "" else finalComment.course.name,
+        if (null == finalComment.teacher || null == finalComment.teacher.staff) "" else finalComment.teacher.staff.code,
+        if (null == finalComment.teacher) "" else finalComment.teacher.name,
+        if (null == finalComment.contents) "" else finalComment.contents,
+        if (null == finalComment.std) "" else finalComment.std.code,
+        if (null == finalComment.std) "" else finalComment.std.name)
+    }
+    excelView("课程文字评教.xlsx", "课程文字评教", titles, rows)
   }
 
   override protected def configJsonApi(ctx: Context): Unit = {

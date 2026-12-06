@@ -1,91 +1,88 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">添加/修改问题信息</h2>
-      <div class="page-toolbar-actions">
+  <section class="page">
+    <header class="page-head">
+      <div><h2>添加/修改问题信息</h2></div>
+      <div class="page-head-actions">
         <t-button variant="outline" @click="goBack">返回</t-button>
       </div>
-    </div>
+    </header>
 
-    <div class="grid-card">
-      <t-alert
-        v-if="indicatorOptions.length === 0"
-        theme="warning"
-        message="没有可以使用的问题类别，请先前往问题类别菜单进行维护"
-        style="margin-bottom: 12px"
-      />
+    <t-form
+      class="bui-form-panel bui-form-panel--compact"
+      label-align="right"
+      label-width="104px"
+      required-mark-position="left"
+      @submit="submit"
+    >
+      <div class="bui-form-grid bui-form-grid--3 bui-form-grid--compact" style="--bui-form-columns: 3">
+        <t-alert
+          v-if="indicatorOptions.length === 0"
+          class="bui-form-field-wide"
+          theme="warning"
+          message="没有可以使用的问题类别，请先前往问题类别菜单进行维护"
+        />
 
-      <t-form label-width="110px" @submit="submit">
-        <t-form-item label="内容:" required>
+        <t-form-item class="bui-form-field-wide" label="内容:" required-mark>
           <t-textarea
             v-model="form.contents"
             :maxlength="200"
             :autosize="{ minRows: 3, maxRows: 6 }"
             placeholder="勿包含回车等符号"
-            style="width: 500px"
           />
         </t-form-item>
-        <t-form-item label="问题类别:" required>
-          <t-select
-            v-model="form.indicatorId"
-            :options="indicatorOptions"
-            placeholder="请选择问题类别"
-            style="width: 260px"
+        <t-form-item label="问题类别:" required-mark>
+          <t-select v-model="form.indicatorId" :options="indicatorOptions" placeholder="请选择问题类别" />
+        </t-form-item>
+        <t-form-item label="分值:" required-mark>
+          <t-input v-model="form.score" :maxlength="4" placeholder="非负浮点数" />
+        </t-form-item>
+        <t-form-item label="选项组:" required-mark>
+          <t-select v-model="form.optionGroupId" :options="optionGroupOptions" placeholder="..." clearable />
+        </t-form-item>
+        <t-form-item label="问题优先级:" required-mark tips="越高显示越靠前">
+          <t-input-number v-model="form.priority" :min="1" :max="999" :step="1" />
+        </t-form-item>
+        <t-form-item label="是否附加题:" required-mark>
+          <t-radio-group
+            v-model="form.addition"
+            class="bui-form-radio"
+            :options="additionOptions"
+            theme="button"
+            variant="outline"
+            size="small"
           />
         </t-form-item>
-        <t-form-item label="分值:" required>
-          <t-input v-model="form.score" :maxlength="4" placeholder="非负浮点数" style="width: 160px" />
+        <t-form-item class="bui-form-field-wide" label="有效期:" required-mark>
+          <div class="date-range">
+            <t-date-picker v-model="form.beginOn" placeholder="开始日期" clearable />
+            <span class="date-sep">~</span>
+            <t-date-picker v-model="form.endOn" placeholder="结束日期" clearable />
+          </div>
         </t-form-item>
-        <t-form-item label="选项组:" required>
-          <t-select
-            v-model="form.optionGroupId"
-            :options="optionGroupOptions"
-            placeholder="..."
-            clearable
-            style="width: 260px"
-          />
-        </t-form-item>
-        <t-form-item label="问题优先级:" required>
-          <t-input-number
-            v-model="form.priority"
-            :min="1"
-            :max="999"
-            :step="1"
-            style="width: 160px"
-          />
-          <span class="field-comment">越高显示越靠前</span>
-        </t-form-item>
-        <t-form-item label="是否附加题:" required>
-          <t-radio-group v-model="form.addition" :options="additionOptions" />
-        </t-form-item>
-        <t-form-item label="生效日期:" required>
-          <t-date-picker v-model="form.beginOn" placeholder="开始日期" clearable style="width: 160px" />
-          <span class="date-sep">~</span>
-          <t-date-picker v-model="form.endOn" placeholder="结束日期" clearable style="width: 160px" />
-        </t-form-item>
-        <t-form-item label="备注:">
+        <t-form-item class="bui-form-field-wide" label="备注:">
           <t-textarea
             v-model="form.remark"
             :maxlength="200"
             :autosize="{ minRows: 3, maxRows: 6 }"
-            style="width: 500px"
           />
         </t-form-item>
 
-        <div v-if="message" class="submit-message" :class="messageType">{{ message }}</div>
-
-        <div class="form-actions">
-          <t-button theme="primary" type="submit" :loading="submitting">提交</t-button>
-          <t-button variant="outline" @click="reset">重置</t-button>
+        <div v-if="message" class="bui-form-field-wide submit-message" :class="messageType">
+          {{ message }}
         </div>
-      </t-form>
-    </div>
-  </div>
+
+        <div class="bui-form-field-wide bui-form-actions">
+          <t-button theme="primary" type="submit" :loading="submitting">提交</t-button>
+        </div>
+      </div>
+    </t-form>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { unwrapMany } from '@beangle/ems-app'
 import { apiClient } from '@/api/client'
 
 type Row = Record<string, any>
@@ -124,7 +121,7 @@ const text = (value: unknown): string => (value === undefined || value === null 
 async function loadOptions(): Promise<void> {
   try {
     const doc = await apiClient.get('/questionnaire/indicator/list.jsonapi', { pageSize: 200 })
-    const list: Row[] = Array.isArray(doc.data) ? doc.data : []
+    const list: Row[] = unwrapMany(doc.data ?? [])
     indicatorOptions.value = list.map((item) => ({
       label: text(item.name ?? item.id),
       value: text(item.id),
@@ -134,7 +131,7 @@ async function loadOptions(): Promise<void> {
   }
   try {
     const doc = await apiClient.get('/questionnaire/option-group/list.jsonapi', { pageSize: 200 })
-    const list: Row[] = Array.isArray(doc.data) ? doc.data : []
+    const list: Row[] = unwrapMany(doc.data ?? [])
     optionGroupOptions.value = list.map((item) => ({
       label: text(item.name ?? item.id),
       value: text(item.id),
@@ -202,19 +199,6 @@ async function submit(): Promise<void> {
   }
 }
 
-function reset(): void {
-  form.contents = ''
-  form.indicatorId = ''
-  form.score = ''
-  form.optionGroupId = ''
-  form.priority = 1
-  form.addition = '1'
-  form.beginOn = ''
-  form.endOn = ''
-  form.remark = ''
-  message.value = ''
-}
-
 function goBack(): void {
   void router.push('/questionnaire/question/list')
 }
@@ -228,11 +212,6 @@ onMounted(() => {
 <style scoped>
 .date-sep {
   margin: 0 8px;
-}
-.field-comment {
-  margin-left: 8px;
-  color: var(--td-error-color, #d54941);
-  font-size: 13px;
 }
 .submit-message {
   margin-bottom: 12px;

@@ -8,24 +8,22 @@
     :page="page"
     :actions="gridActions"
     @page-change="goto"
+    @search="search"
     @action="onAction"
   >
     <template #search>
           <label class="query-field">
             <span class="query-field-label">学年学期</span>
-            <t-input v-model="semesterId" placeholder="请输入" clearable @enter="search" />
+            <t-input v-model="semesterId" placeholder="请输入" clearable />
           </label>
           <label class="query-field">
             <span class="query-field-label">开关状态</span>
             <t-select v-model="opened" :options="openedOptions" placeholder="全部" clearable />
           </label>
           <div class="query-actions">
-            <t-button variant="outline" @click="search">查询</t-button>
+            <t-button variant="outline" type="submit">查询</t-button>
           </div>
         </template>
-    <template #actions>
-      <t-button theme="primary" @click="createNew">新增</t-button>
-    </template>
   </GridPage>
 </template>
 
@@ -59,6 +57,7 @@ const columns: DataGridColumn[] = [
 ]
 
 const gridActions = [
+  { code: 'add', label: '新增', theme: 'primary' as const },
   { code: 'form', label: '编辑', selection: 'one' as const },
   { code: 'info', label: '查看', selection: 'one' as const },
 ]
@@ -78,7 +77,9 @@ function createNew(): void {
 
 function onAction(action: { code: string }, row?: Record<string, unknown>) {
   const id = row ? `?id=${row.id}` : ''
-  if (action.code === 'form') {
+  if (action.code === 'add') {
+    createNew()
+  } else if (action.code === 'form') {
     void router.push(`/admin/std-evaluate-switch/form${id}`)
   } else if (action.code === 'info') {
     void router.push(`/admin/std-evaluate-switch/info${id}`)

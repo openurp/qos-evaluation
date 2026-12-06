@@ -8,29 +8,38 @@
     :page="page"
     :actions="gridActions"
     @page-change="goto"
+    @search="search"
     @action="onAction"
   >
     <template #actions>
-      <t-button variant="outline" @click="router.push('/admin/course-eval-stat/department-choice-config')">
+      <t-button variant="outline" @click="openStat('/admin/course-eval-stat/department-choice-config')">
         院系任务评教比较
       </t-button>
-      <t-button variant="outline" @click="router.push('/admin/course-eval-stat/dep-history-stat')">
+      <t-button variant="outline" @click="openStat('/admin/course-eval-stat/dep-history-stat')">
         学院历史评教
       </t-button>
-      <t-button variant="outline" @click="router.push('/admin/course-eval-stat/history-college-stat')">
+      <t-button variant="outline" @click="openStat('/admin/course-eval-stat/history-college-stat')">
         学校任务评教历史汇总
       </t-button>
-      <t-button variant="outline" @click="router.push('/admin/course-eval-stat/college-group-item-info')">
+      <t-button variant="outline" @click="openStat('/admin/course-eval-stat/college-group-item-info')">
         学校任务评教分项汇总
       </t-button>
-      <t-button theme="primary" @click="router.push('/admin/course-eval-stat/stat-home')">
+      <t-button theme="primary" @click="openStat('/admin/course-eval-stat/stat-home')">
         初始化/重新统计
       </t-button>
     </template>
     <template #search>
           <label class="query-field">
+            <span class="query-field-label">学年学期</span>
+            <t-input v-model="semesterId" placeholder="请输入" clearable />
+          </label>
+          <label class="query-field">
+            <span class="query-field-label">开课院系</span>
+            <t-select v-model="departmentId" :options="departOptions" placeholder="全部" clearable />
+          </label>
+          <label class="query-field">
             <span class="query-field-label">课程序号</span>
-            <t-input v-model="crn" placeholder="请输入" clearable @enter="search" />
+            <t-input v-model="crn" placeholder="请输入" clearable />
           </label>
           <label class="query-field">
             <span class="query-field-label">课程代码</span>
@@ -38,7 +47,6 @@
         v-model="courseCode"
         placeholder="请输入"
         clearable
-        @enter="search"
       />
           </label>
           <label class="query-field">
@@ -47,7 +55,6 @@
         v-model="courseName"
         placeholder="请输入"
         clearable
-        @enter="search"
       />
           </label>
           <label class="query-field">
@@ -56,7 +63,6 @@
         v-model="teacherStaffCode"
         placeholder="请输入"
         clearable
-        @enter="search"
       />
           </label>
           <label class="query-field">
@@ -65,11 +71,10 @@
         v-model="teacherName"
         placeholder="请输入"
         clearable
-        @enter="search"
       />
           </label>
           <div class="query-actions">
-            <t-button variant="outline" @click="search">查询</t-button>
+            <t-button variant="outline" type="submit">查询</t-button>
           </div>
         </template>
   </GridPage>
@@ -77,14 +82,19 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { DataGridColumn } from '@beangle/bui-vue'
 import GridPage from '@/components/GridPage.vue'
 import { useListPath } from '@/composables/useList'
+import { apiClient } from '@/api/client'
 
+const route = useRoute()
 const router = useRouter()
 const { rows, loading, error, page, reload, goto } = useListPath('/admin/course-eval-stat.jsonapi')
 
+const semesterId = ref(String(route.query['semester.id'] ?? ''))
+const departmentId = ref('')
+const departOptions = ref<{ label: string; value: string }[]>([])
 const crn = ref('')
 const courseCode = ref('')
 const courseName = ref('')
@@ -111,6 +121,8 @@ const gridActions = [
 function search(): void {
   void reload({
     query: {
+      'semester.id': semesterId.value || undefined,
+      'department.id': departmentId.value || undefined,
       'courseEvalStat.clazz.crn': crn.value || undefined,
       'courseEvalStat.clazz.course.code': courseCode.value || undefined,
       'courseEvalStat.clazz.course.name': courseName.value || undefined,
@@ -118,6 +130,17 @@ function search(): void {
       'courseEvalStat.teacher.name': teacherName.value || undefined,
     },
   })
+}
+
+function statQuery(): Record<string, string> {
+  const query: Record<string, string> = {}
+  if (semesterId.value) query['semester.id'] = semesterId.value
+  if (departmentId.value) query['department.id'] = departmentId.value
+  return query
+}
+
+function openStat(path: string): void {
+  void router.push({ path, query: statQuery() })
 }
 
 function onAction(action: { code: string }, row?: Record<string, unknown>) {
@@ -128,5 +151,17 @@ function onAction(action: { code: string }, row?: Record<string, unknown>) {
   }
 }
 
-onMounted(() => void reload())
+onMounted(async () => {
+  try {
+    const doc = await apiClient.get('/admin/evaluate-statistics/options.jsonapi')
+    const data: any = Array.isArray(doc.data) ? undefined : doc.data
+    departOptions.value = (data?.departments ?? []).map((item: any) => ({
+      label: String(item.name ?? item.id),
+      value: String(item.id),
+    }))
+  } catch {
+    departOptions.value = []
+  }
+  search()
+})
 </script>

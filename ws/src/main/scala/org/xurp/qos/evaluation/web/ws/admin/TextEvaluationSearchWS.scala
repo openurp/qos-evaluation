@@ -24,6 +24,7 @@ import org.beangle.data.dao.OqlBuilder
 import org.beangle.data.json.JsonAPI.Context
 import org.beangle.she.webmvc.QueryHelper
 import org.beangle.webmvc.annotation.{mapping, response}
+import org.openurp.base.model.Department
 import org.openurp.base.model.Semester
 import org.openurp.qos.evaluation.clazz.model.Feedback
 import org.openurp.starter.web.support.ProjectSupport
@@ -46,6 +47,22 @@ class TextEvaluationSearchWS extends JsonApiWS[Feedback] with ProjectSupport {
     intParam("textEvaluation.clazz.teachDepart.id") foreach { departId =>
       query.where("textEvaluation.teachDepart.id = :departId", departId)
     }
+    // 旧模型 textEvaluation.clazz.* 在 Feedback 上演化为扁平字段
+    get("textEvaluation.clazz.crn").filter(org.beangle.commons.lang.Strings.isNotBlank) foreach { crn =>
+      query.where("textEvaluation.crn = :crn", crn)
+    }
+    get("textEvaluation.clazz.course.code").filter(org.beangle.commons.lang.Strings.isNotBlank) foreach { code =>
+      query.where("textEvaluation.course.code = :courseCode", code)
+    }
+    get("textEvaluation.clazz.course.name").filter(org.beangle.commons.lang.Strings.isNotBlank) foreach { name =>
+      query.where("textEvaluation.course.name like :courseName", "%" + name + "%")
+    }
+    get("textEvaluation.teacher.staff.code").filter(org.beangle.commons.lang.Strings.isNotBlank) foreach { code =>
+      query.where("textEvaluation.teacher.staff.code = :staffCode", code)
+    }
+    get("textEvaluation.teacher.name").filter(org.beangle.commons.lang.Strings.isNotBlank) foreach { name =>
+      query.where("textEvaluation.teacher.name like :teacherName", "%" + name + "%")
+    }
     // 旧参数 textEvaluation.audited：Feedback 无 audited 属性，过滤随模型演进移除（populateConditions 会安全跳过）
     get(Order.OrderStr).orElse(get("sort")) foreach { order => query.orderBy(order) }
     query.tailOrder("textEvaluation.id")
@@ -63,6 +80,25 @@ class TextEvaluationSearchWS extends JsonApiWS[Feedback] with ProjectSupport {
       rowResource(feedback.id, "feedbacks", attrs)
     }
     listJson(rows, datas)
+  }
+
+  /** 查询下拉项（开课院系）。 */
+  @response
+  @mapping(value = "options", methods = "get")
+  def optionsData(): Json = {
+    val rs = new JsonObject()
+    val data = new JsonObject()
+    val departments = entityDao.search(
+      OqlBuilder.from(classOf[Department], "depart").where("depart.teaching = :teaching", true)
+        .orderBy("depart.name"))
+    data.add("departments", departments.map { d =>
+      val o = new JsonObject()
+      o.add("id", d.id)
+      o.add("name", d.name)
+      o
+    })
+    rs.add("data", data)
+    rs
   }
 
   override protected def configJsonApi(ctx: Context): Unit = {

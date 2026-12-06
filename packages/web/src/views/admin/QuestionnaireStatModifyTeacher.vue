@@ -1,38 +1,43 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">更改教师</h2>
-      <div class="page-toolbar-actions">
+  <section class="page">
+    <header class="page-head">
+      <div><h2>更改教师</h2></div>
+      <div class="page-head-actions">
         <t-button variant="outline" @click="goBack">返回</t-button>
       </div>
-    </div>
+    </header>
 
-    <div class="grid-card">
-      <t-form label-width="110px" @submit="submit">
+    <t-form
+      class="bui-form-panel bui-form-panel--compact"
+      label-align="right"
+      label-width="104px"
+      required-mark-position="left"
+      @submit="submit"
+    >
+      <div class="bui-form-grid bui-form-grid--3 bui-form-grid--compact" style="--bui-form-columns: 3">
         <t-form-item label="现有教师:">
           <span>{{ currentTeacher || '—' }}</span>
         </t-form-item>
-        <t-form-item label="修改教师:" required>
-          <t-input
-            v-model="form.teacherCode"
-            placeholder="输入教师工号查询"
-            clearable
-            style="width: 220px"
-          />
-          <t-button variant="outline" style="margin-left: 8px" @click="searchTeacher">查询</t-button>
+        <t-form-item label="修改教师:" required-mark>
+          <div class="input-with-action">
+            <t-input v-model="form.teacherCode" placeholder="输入教师工号查询" clearable />
+            <t-button variant="outline" @click="searchTeacher">查询</t-button>
+          </div>
         </t-form-item>
         <t-form-item label="教师信息:">
           <span>{{ teacherInfo || '请先查询教师' }}</span>
         </t-form-item>
 
-        <div v-if="message" class="submit-message" :class="messageType">{{ message }}</div>
+        <div v-if="message" class="bui-form-field-wide submit-message" :class="messageType">
+          {{ message }}
+        </div>
 
-        <div class="form-actions">
+        <div class="bui-form-field-wide bui-form-actions">
           <t-button theme="primary" type="submit" :loading="submitting">提交</t-button>
         </div>
-      </t-form>
-    </div>
-  </div>
+      </div>
+    </t-form>
+  </section>
 </template>
 
 <script setup lang="ts">

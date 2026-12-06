@@ -1,13 +1,15 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">{{ title }}</h2>
-      <div class="page-toolbar-actions">
-        <t-button variant="outline" @click="goBack">返回</t-button>
-      </div>
-    </div>
-
-    <div class="grid-card">
+  <section class="page">
+    <section class="data-panel">
+      <header class="data-header">
+        <div class="data-title">
+          <h2>{{ title }}</h2>
+        </div>
+        <div class="data-header-tools">
+          <t-button variant="outline" @click="goBack">返回</t-button>
+        </div>
+      </header>
+      <main class="data-region report-body">
       <div class="questionnaire-head">
         <pre v-if="questionnaireTitle" class="questionnaire-title">{{ questionnaireTitle }}</pre>
         <div class="questionnaire-meta">
@@ -50,10 +52,10 @@
 
       <div class="form-actions">
         <t-button theme="primary" :loading="submitting" @click="submit">保存</t-button>
-        <t-button variant="outline" @click="reset">重置</t-button>
       </div>
-    </div>
-  </div>
+      </main>
+    </section>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -161,12 +163,6 @@ function goBack(): void {
   void router.push('/student/course')
 }
 
-function reset(): void {
-  for (const key of Object.keys(answers)) delete answers[key]
-  remark.value = ''
-  message.value = ''
-}
-
 async function submit(): Promise<void> {
   message.value = ''
   const missing = questions.value
@@ -207,6 +203,9 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.report-body {
+  padding: 16px 18px;
+}
 .questionnaire-head {
   margin-bottom: 12px;
 }

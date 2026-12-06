@@ -1,13 +1,15 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">课程评教结果分析报告</h2>
-      <div class="page-toolbar-actions">
-        <t-button variant="outline" @click="router.back()">返回</t-button>
-      </div>
-    </div>
-
-    <div class="grid-card">
+  <section class="page">
+    <section class="data-panel">
+      <header class="data-header">
+        <div class="data-title">
+          <h2>课程评教结果分析报告</h2>
+        </div>
+        <div class="data-header-tools">
+          <t-button variant="outline" @click="router.back()">返回</t-button>
+        </div>
+      </header>
+      <main class="data-region report-body">
       <div class="legacy-title" style="text-align: center; font-size: 16pt; line-height: 1.6">
         {{ pick(detail, 'semester', 'schoolYear') }}学年 {{ pick(detail, 'semester', 'name') }}学期<br />
         {{ pick(detail, 'course', 'project', 'school', 'name') }}课程评教结果分析报告
@@ -42,9 +44,16 @@
           课程在所属{{ pick(detail, 'category', 'name') }}中的排名：<strong>{{ pick(detail, 'categoryRank') }}</strong>
         </div>
       </template>
-    </div>
-  </div>
+      </main>
+    </section>
+  </section>
 </template>
+
+<style scoped>
+.report-body {
+  padding: 18px 20px;
+}
+</style>
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'

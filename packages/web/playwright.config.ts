@@ -16,14 +16,14 @@ export default defineConfig({
   reporter: [['list']],
   outputDir: `${screenshotDir}/artifacts`,
   use: {
-    baseURL: 'http://localhost:5173/qos/evaluation/',
+    baseURL: process.env.E2E_BASE_URL || 'http://localhost:5173/qos/evaluation/',
     trace: 'off',
     video: 'off',
     screenshot: 'off',
   },
   webServer: {
     command: 'pnpm dev',
-    port: 5173,
+    port: Number(process.env.E2E_PORT || 5173),
     reuseExistingServer: true,
     timeout: 60_000,
   },

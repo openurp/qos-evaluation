@@ -1,61 +1,74 @@
 <template>
-  <div class="page-container">
-    <div class="page-toolbar">
-      <h2 class="page-title">文字评教开关设置</h2>
-      <div class="page-toolbar-actions">
+  <section class="page">
+    <header class="page-head">
+      <div><h2>文字评教开关设置</h2></div>
+      <div class="page-head-actions">
         <t-button variant="outline" @click="goBack">返回</t-button>
       </div>
-    </div>
+    </header>
 
-    <div class="grid-card">
-      <t-form label-width="200px" @submit="submit">
-        <t-form-item label="学年学期:" required>
-          <t-input v-model="form.semesterId" placeholder="学期编号" clearable style="width: 220px" />
+    <t-form
+      class="bui-form-panel bui-form-panel--compact"
+      label-align="right"
+      label-width="160px"
+      required-mark-position="left"
+      @submit="submit"
+    >
+      <div class="bui-form-grid bui-form-grid--3 bui-form-grid--compact" style="--bui-form-columns: 3">
+        <t-form-item label="学年学期" required-mark>
+          <t-input v-model="form.semesterId" placeholder="学期编号" clearable />
         </t-form-item>
-        <t-form-item label="教学项目:">
-          <t-select
-            v-model="form.projectId"
-            :options="projectOptions"
-            placeholder="..."
-            clearable
-            style="width: 240px"
+        <t-form-item label="教学项目">
+          <t-select v-model="form.projectId" :options="projectOptions" placeholder="全部" clearable />
+        </t-form-item>
+        <t-form-item label="教师查询" required-mark>
+          <t-radio-group
+            v-model="form.openedTeacher"
+            class="bui-form-radio"
+            :options="switchOptions"
+            theme="button"
+            variant="outline"
+            size="small"
           />
         </t-form-item>
-        <t-form-item label="教师查询:" required>
-          <t-select v-model="form.openedTeacher" :options="switchOptions" style="width: 220px" />
-        </t-form-item>
-        <t-form-item label="不限时开放学生文字评教:" required>
-          <t-select v-model="form.textEvaluateOpened" :options="switchOptions" style="width: 220px" />
-        </t-form-item>
-        <t-form-item label="开始结束时间:" required>
-          <t-date-picker
-            v-model="form.beginAt"
-            enable-time
-            format="YYYY-MM-DD HH:mm"
-            placeholder="开始时间"
-            style="width: 190px"
-            clearable
-          />
-          <span class="date-sep">~</span>
-          <t-date-picker
-            v-model="form.endAt"
-            enable-time
-            format="YYYY-MM-DD HH:mm"
-            placeholder="结束时间"
-            style="width: 190px"
-            clearable
+        <t-form-item label="不限时学生文字评教" required-mark>
+          <t-radio-group
+            v-model="form.textEvaluateOpened"
+            class="bui-form-radio"
+            :options="switchOptions"
+            theme="button"
+            variant="outline"
+            size="small"
           />
         </t-form-item>
+        <t-form-item class="bui-form-field-wide" label="开放时间" required-mark>
+          <div class="date-range">
+            <t-date-picker
+              v-model="form.beginAt"
+              enable-time
+              format="YYYY-MM-DD HH:mm"
+              placeholder="开始时间"
+              clearable
+            />
+            <span class="date-sep">~</span>
+            <t-date-picker
+              v-model="form.endAt"
+              enable-time
+              format="YYYY-MM-DD HH:mm"
+              placeholder="结束时间"
+              clearable
+            />
+          </div>
+        </t-form-item>
 
-        <div v-if="message" class="submit-message" :class="messageType">{{ message }}</div>
+        <div v-if="message" class="bui-form-field-wide submit-message" :class="messageType">{{ message }}</div>
 
-        <div class="form-actions">
+        <div class="bui-form-field-wide form-actions">
           <t-button theme="primary" type="submit" :loading="submitting">提交</t-button>
-          <t-button variant="outline" @click="reset">重置</t-button>
         </div>
-      </t-form>
-    </div>
-  </div>
+      </div>
+    </t-form>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -136,7 +149,7 @@ async function submit(): Promise<void> {
   message.value = ''
   if (!form.semesterId || !form.beginAt || !form.endAt) {
     messageType.value = 'fail'
-    message.value = '请填写学年学期与开始结束时间'
+    message.value = '请填写学年学期与开放时间'
     return
   }
   submitting.value = true
@@ -158,16 +171,6 @@ async function submit(): Promise<void> {
     message.value = e instanceof Error ? e.message : String(e)
     submitting.value = false
   }
-}
-
-function reset(): void {
-  form.semesterId = ''
-  form.projectId = ''
-  form.openedTeacher = '1'
-  form.textEvaluateOpened = '1'
-  form.beginAt = ''
-  form.endAt = ''
-  message.value = ''
 }
 
 function goBack(): void {
